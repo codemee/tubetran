@@ -4,7 +4,7 @@
 
 The Windows desktop window has no system title bar; the window buttons (minimize, maximize, close) are drawn by the web page. This page explains how the Windows 11 **Snap Layouts** flyout still appears when the pointer rests on the **maximize button**.
 
-The approach follows [FEditor's write-up](https://github.com/codemee/feditor/blob/main/docs/windows-titlebar.md) (Rust / egui, no WebView), with one extra layer for WebView2.
+The approach follows [FEditor's write-up](https://github.com/codemee/FEditor/blob/main/docs/windows-titlebar.en.md) (Rust / egui, no WebView), with one extra layer for WebView2.
 
 ## Result
 

@@ -4,7 +4,7 @@
 
 Windows 版的桌面視窗沒有系統標題列，視窗按鈕（最小化、最大化、關閉）是網頁自己畫的。這份文件說明怎麼讓滑鼠停在**最大化鈕**上時，Windows 11 的「貼齊版面」（Snap Layouts）選單照常彈出。
 
-做法參考 [FEditor 的說明](https://github.com/codemee/feditor/blob/main/docs/windows-titlebar.md)（Rust／egui 版，沒有 WebView），再針對 WebView2 多做一層處理。
+做法參考 [FEditor 的說明](https://github.com/codemee/FEditor/blob/main/docs/windows-titlebar.md)（Rust／egui 版，沒有 WebView），再針對 WebView2 多做一層處理。
 
 ## 結果
 
