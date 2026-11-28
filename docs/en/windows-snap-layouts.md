@@ -89,7 +89,8 @@ Maximize moved to the system because, with the native frame kept, a window we fi
 
 ## Trade-offs
 
-- The page cannot see the pointer over the maximize button, so that button has **no tooltip**.
+- The page cannot see the pointer over the maximize button, so while the Snap Layouts flyout is on that button has **no tooltip** (native Windows windows also let the flyout replace the tooltip).
+  Exception: when the user turns Snap Layouts off in Windows settings, the overlay is removed (`winctl.snap_flyout_enabled()`) and the button gets its tooltip back, within about 2 seconds.
 - The top edge is still resized by the page's resize handles (the client area covers the top edge, so the system's resize border exists only on the left, right and bottom).
 
 ## Verifying
