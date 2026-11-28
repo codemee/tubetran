@@ -14,7 +14,7 @@ The approach follows [FEditor's write-up](https://github.com/codemee/feditor/blo
 | Pointer on the maximize button: grey highlight (kept while the flyout is open) | All Windows |
 | Click the maximize button: maximize / restore | All Windows |
 | Pick a layout in the flyout: the window snaps there | Windows 11 |
-| Tooltip on the maximize button | None (see "Trade-offs") |
+| Tooltip on the maximize button | None while the flyout is on (see "Trade-offs"); when the user turns Snap Layouts off in Windows settings the overlay is removed (registry values `WindowArrangementActive` and `EnableSnapAssistFlyout`, re-checked every time the page re-reports every 2 s) and the button gets its tooltip back |
 
 Windows 10 has no Snap Layouts flyout, so the two mechanisms below are not enabled there and behavior is unchanged.
 

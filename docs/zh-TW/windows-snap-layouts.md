@@ -14,7 +14,7 @@ Windows 版的桌面視窗沒有系統標題列，視窗按鈕（最小化、最
 | 滑鼠停在最大化鈕：灰底高亮（選單出現期間維持） | 全部 Windows |
 | 點最大化鈕：最大化／還原 | 全部 Windows |
 | 在選單裡挑版面：視窗貼齊到該位置 | Windows 11 |
-| 最大化鈕的 tooltip | 沒有（見下方「代價」） |
+| 最大化鈕的 tooltip | 選單開著時沒有（見下方「代價」）；使用者在 Windows 設定關掉貼齊版面後，覆蓋層會收起（讀登錄值 `WindowArrangementActive`、`EnableSnapAssistFlyout`，網頁每 2 秒重報時重新檢查），按鈕恢復 tooltip |
 
 Windows 10 沒有貼齊版面選單，所以不啟用下面兩個機制，維持原本的行為。
 

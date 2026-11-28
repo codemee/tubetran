@@ -353,7 +353,8 @@ class _DesktopApi:
         hwnd = self._hwnd()
         if not hwnd:
             return False
-        rect = None if self._fullscreen else self._max_rect
+        # 全螢幕，或使用者關掉了貼齊版面選單：不需要覆蓋層（收起來，網頁的按鈕才收得到滑鼠、才有 tooltip）
+        rect = None if self._fullscreen or not winctl.snap_flyout_enabled() else self._max_rect
 
         def run():
             try:
