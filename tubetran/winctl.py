@@ -65,25 +65,6 @@ def snap_layouts_supported() -> bool:
     return sys.platform == "win32" and sys.getwindowsversion().build >= 22000
 
 
-def snap_flyout_enabled() -> bool:
-    """使用者有沒有在 Windows 設定裡開著「貼齊版面」選單（設定 → 系統 → 多工 → 貼齊視窗）。
-    關掉的話最大化鈕上不需要覆蓋層，讓網頁自己的按鈕（含 tooltip）接手滑鼠。讀不到設定就當作開著。"""
-    if sys.platform != "win32":
-        return False
-    import winreg
-
-    def value(path: str, name: str, default):
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
-                return winreg.QueryValueEx(key, name)[0]
-        except OSError:
-            return default
-
-    arrange = value(r"Control Panel\Desktop", "WindowArrangementActive", "1")  # 「貼齊視窗」總開關
-    flyout = value(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "EnableSnapAssistFlyout", 1)
-    return str(arrange) != "0" and flyout != 0
-
-
 def same_rect(a: Rect, b: Rect, tol: int = 2) -> bool:
     """兩個範圍是否相同（容許幾個像素的誤差）。"""
     return all(abs(p - q) <= tol for p, q in zip(a, b))

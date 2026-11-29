@@ -14,7 +14,7 @@ Windows 版的桌面視窗沒有系統標題列，視窗按鈕（最小化、最
 | 滑鼠停在最大化鈕：灰底高亮（選單出現期間維持） | 全部 Windows |
 | 點最大化鈕：最大化／還原 | 全部 Windows |
 | 在選單裡挑版面：視窗貼齊到該位置 | Windows 11 |
-| 最大化鈕的 tooltip | 選單開著時沒有（見下方「代價」）；使用者在 Windows 設定關掉貼齊版面後，覆蓋層會收起（讀登錄值 `WindowArrangementActive`、`EnableSnapAssistFlyout`，網頁每 2 秒重報時重新檢查），按鈕恢復 tooltip |
+| 最大化鈕的 tooltip | 沒有（見下方「代價」） |
 
 Windows 10 沒有貼齊版面選單，所以不啟用下面兩個機制，維持原本的行為。
 
@@ -89,8 +89,7 @@ FEditor 只要攔頂層視窗的 `WM_NCHITTEST` 就夠了，TubeTran 不行：
 
 ## 代價
 
-- 滑鼠在最大化鈕上時網頁看不到游標，所以貼齊版面選單開著時，這顆鈕**沒有 tooltip**（Windows 原生視窗也是用選單取代 tooltip）。
-  例外：使用者在 Windows 設定關掉貼齊版面後，覆蓋層會收起（`winctl.snap_flyout_enabled()`），按鈕恢復 tooltip，約 2 秒內生效。
+- 滑鼠在最大化鈕上時網頁看不到游標，所以這顆鈕**沒有 tooltip**。Windows 原生視窗的最大化鈕本來就沒有 tooltip（即使在 Windows 設定裡關掉貼齊版面也一樣），所以沒有特別處理。
 - 視窗上緣仍由網頁的縮放把手處理（客戶區涵蓋上緣，系統的縮放邊框只剩左、右、下）。
 
 ## 驗證

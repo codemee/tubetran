@@ -14,7 +14,7 @@ The approach follows [FEditor's write-up](https://github.com/codemee/FEditor/blo
 | Pointer on the maximize button: grey highlight (kept while the flyout is open) | All Windows |
 | Click the maximize button: maximize / restore | All Windows |
 | Pick a layout in the flyout: the window snaps there | Windows 11 |
-| Tooltip on the maximize button | None while the flyout is on (see "Trade-offs"); when the user turns Snap Layouts off in Windows settings the overlay is removed (registry values `WindowArrangementActive` and `EnableSnapAssistFlyout`, re-checked every time the page re-reports every 2 s) and the button gets its tooltip back |
+| Tooltip on the maximize button | None (see "Trade-offs") |
 
 Windows 10 has no Snap Layouts flyout, so the two mechanisms below are not enabled there and behavior is unchanged.
 
@@ -89,8 +89,7 @@ Maximize moved to the system because, with the native frame kept, a window we fi
 
 ## Trade-offs
 
-- The page cannot see the pointer over the maximize button, so while the Snap Layouts flyout is on that button has **no tooltip** (native Windows windows also let the flyout replace the tooltip).
-  Exception: when the user turns Snap Layouts off in Windows settings, the overlay is removed (`winctl.snap_flyout_enabled()`) and the button gets its tooltip back, within about 2 seconds.
+- The page cannot see the pointer over the maximize button, so that button has **no tooltip**. The maximize button of a native Windows window has none either (even with Snap Layouts turned off in Windows settings), so nothing special is done about it.
 - The top edge is still resized by the page's resize handles (the client area covers the top edge, so the system's resize border exists only on the left, right and bottom).
 
 ## Verifying

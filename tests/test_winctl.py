@@ -339,22 +339,12 @@ def test_overlay_is_hidden_in_fullscreen_and_not_used_without_snap_layouts(api, 
     import types
     monkeypatch.setitem(sys.modules, "System", types.SimpleNamespace(Func={object: lambda f: f}, Type=object))
     monkeypatch.setattr(sys, "platform", "win32")
-    flyout = {"on": True}
-    monkeypatch.setattr(winctl, "snap_flyout_enabled", lambda: flyout["on"])
     api.set_max_button(100, 0, 46, 40, 1)
     api._fullscreen = True
     api._place_max_overlay()
-    api._fullscreen = False
-    flyout["on"] = False                                  # 使用者在 Windows 設定裡關掉貼齊版面選單：收起覆蓋層，網頁的按鈕才有 tooltip
+    api._fullscreen = False                               # 離開全螢幕：放回去
     api._place_max_overlay()
-    flyout["on"] = True                                   # 再打開：放回去
-    api._place_max_overlay()
-    assert placed == [(100, 0, 46, 40), None, None, (100, 0, 46, 40)]
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="只有 Windows 有登錄檔")
-def test_snap_flyout_setting_is_read_without_error():
-    assert isinstance(winctl.snap_flyout_enabled(), bool)
+    assert placed == [(100, 0, 46, 40), None, (100, 0, 46, 40)]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="只有 Windows 有 user32")

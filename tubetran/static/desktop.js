@@ -27,11 +27,11 @@
   // Windows 11 的貼齊版面：後端要在最大化鈕的位置蓋一個透明子視窗（WebView2 把滑鼠擋在頂層視窗之外），
   // 所以每次按鈕的位置或縮放比例改變，都回報給後端。蓋住之後滑鼠事件到不了這裡，懸停與按下的外觀由後端通知（__maxButtonState）。
   let lastMaxRect = "";
-  function reportMaxButton(force) {
+  function reportMaxButton() {
     if (!api || !api.set_max_button || !isWin) return;
     const r = maxBtn.getBoundingClientRect(), k = window.devicePixelRatio || 1;
     const key = [r.left, r.top, r.width, r.height, k].join();
-    if (key === lastMaxRect && force !== true) return;
+    if (key === lastMaxRect) return;
     lastMaxRect = key;
     api.set_max_button(r.left, r.top, r.width, r.height, k);
   }
@@ -132,9 +132,7 @@
     let t = 0;
     new ResizeObserver(reportMaxButton).observe(topbar);
     window.addEventListener("resize", reportMaxButton);
-    // 每 2 秒重報一次：位置在其他情況下變動（字型載入、縮放）也跟得上，後端也趁機重新檢查
-    // 使用者有沒有關掉／打開 Windows 的貼齊版面選單（關掉時收起覆蓋層，按鈕才有 tooltip）
-    setInterval(() => reportMaxButton(true), 2000);
+    setInterval(reportMaxButton, 2000); // 保險：位置在其他情況下變動（字型載入、縮放）也跟得上
     window.addEventListener("resize", () => {
       clearTimeout(t);
       t = setTimeout(async () => {
