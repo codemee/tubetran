@@ -70,7 +70,7 @@ def test_slide_mode_hides_youtube_controls_and_steps_through_subtitles():
     # 回歸：開始播放時一定要先套用「隱藏 YouTube 原字幕」，再處理投影片模式的暫停（原本提早 return，原字幕會出現）
     assert js.index("PlayerState.PLAYING) applyNativeCaptions()") < js.index("(slideMode || holdFrame)")
     assert "PageDown" in js and "ArrowRight" in js                    # 簡報遙控器送 PageUp／PageDown
-    assert "slideMode || fsShouldShow" in js                          # 沒有 YouTube 控制列可跟：全螢幕鈕一直顯示
+    assert 'toggle("active", slideMode || show)' in js                         # 沒有 YouTube 控制列可跟：全螢幕鈕一直顯示
     css = _css()
     assert re.search(r"#stage\.slides #slide-shield\s*\{[^}]*inset:\s*0", css)
     i18n = (config.STATIC_DIR / "i18n.js").read_text(encoding="utf-8")

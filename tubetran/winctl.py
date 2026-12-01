@@ -132,6 +132,8 @@ def _user32():
     u.GetDC.argtypes = [wintypes.HWND]
     u.GetDC.restype = wintypes.HDC
     u.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    u.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]
+    u.PrintWindow.restype = wintypes.BOOL
     u.NotifyWinEvent.argtypes = [wintypes.DWORD, wintypes.HWND, ctypes.c_long, ctypes.c_long]
     u.NotifyWinEvent.restype = None
     _user32_dll = u
@@ -227,6 +229,43 @@ def screen_white_fraction(x: int, y: int, w: int, h: int, step: int = 2) -> floa
         g.SelectObject(mdc, old)
         g.DeleteObject(bmp)
         g.DeleteDC(mdc)
+        u.ReleaseDC(None, hdc)
+
+
+_PW_RENDERFULLCONTENT = 2  # 連 DirectComposition 的內容（WebView2、YouTube 的 iframe）都畫出來
+
+
+def window_white_fraction(hwnd: int, x: int, y: int, w: int, h: int, step: int = 2) -> float | None:
+    """視窗「自己畫出來的內容」中 (x, y, w, h) 這一小塊（相對於視窗左上角的實體像素）白色像素的比例。
+
+    用 PrintWindow 請視窗把內容畫到記憶體裡，不是從螢幕截取：視窗被別的視窗、通知、輸入法視窗蓋住時，
+    讀到的仍然是我們自己的畫面（從螢幕截取時會讀到蓋在上面的東西，判斷就錯了）。
+    只回傳一個數字，不保存也不回傳畫面內容。PrintWindow 失敗時回 None。"""
+    u, g = _user32(), _gdi32()
+    wx, wy, ww, wh = get_rect(hwnd)
+    hdc = u.GetDC(None)
+    full_dc, part_dc = g.CreateCompatibleDC(hdc), g.CreateCompatibleDC(hdc)
+    full, part = g.CreateCompatibleBitmap(hdc, ww, wh), g.CreateCompatibleBitmap(hdc, w, h)
+    old_full, old_part = g.SelectObject(full_dc, full), g.SelectObject(part_dc, part)
+    try:
+        if not u.PrintWindow(hwnd, full_dc, _PW_RENDERFULLCONTENT):
+            return None
+        g.BitBlt(part_dc, 0, 0, w, h, full_dc, x, y, 0x00CC0020)  # SRCCOPY：只取需要的那一小塊
+        g.SelectObject(part_dc, old_part)                          # GetDIBits 要求點陣圖沒有被選進任何 DC
+        bi = _BITMAPINFOHEADER()
+        bi.biSize, bi.biWidth, bi.biHeight, bi.biPlanes, bi.biBitCount = ctypes.sizeof(bi), w, -h, 1, 32
+        buf = (ctypes.c_ubyte * (w * h * 4))()
+        g.GetDIBits(part_dc, part, 0, h, buf, ctypes.byref(bi), 0)
+        old_part = None
+        return white_fraction(bytes(buf), w, h, step)
+    finally:
+        g.SelectObject(full_dc, old_full)
+        if old_part is not None:
+            g.SelectObject(part_dc, old_part)
+        g.DeleteObject(full)
+        g.DeleteObject(part)
+        g.DeleteDC(full_dc)
+        g.DeleteDC(part_dc)
         u.ReleaseDC(None, hdc)
 
 

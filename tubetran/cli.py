@@ -467,7 +467,9 @@ class _DesktopApi:
     def logo_fraction(self, left, top, width, height, dpr=1.0):
         """視窗內一小塊區域（客戶區的 CSS 像素）裡「白色像素」的比例；網頁用它判斷 YouTube 控制列右下角的
         「YouTube」字樣在不在（那個字樣永遠是白色，且和控制列一起出現／消失）。網頁讀不到跨網域 iframe 的像素，
-        所以由桌面版從螢幕截取。範圍必須完全在我們自己的視窗內且不大；只回傳一個比例，不回傳任何畫面內容。
+        所以由桌面版讀取：用 PrintWindow 讀「視窗自己的內容」，不是從螢幕截取——以前從螢幕截取，那一小塊被
+        別的視窗、通知、輸入法視窗蓋住時就讀到別的東西，判斷錯誤，字幕還會跟著上下彈跳。
+        範圍必須完全在我們自己的視窗內且不大；只回傳一個比例，不回傳任何畫面內容。
         視窗最小化、不支援的系統、參數不合理時回 None。"""
         if sys.platform != "win32" or self._window is None:
             return None
@@ -483,10 +485,10 @@ class _DesktopApi:
         ox, oy = winctl.client_origin(hwnd)
         wx, wy, ww, wh = winctl.get_rect(hwnd)
         x, y, w, h = ox + round(left * dpr), oy + round(top * dpr), max(1, round(width * dpr)), max(1, round(height * dpr))
-        if x < wx or y < wy or x + w > wx + ww or y + h > wy + wh:  # 只能看自己的視窗，不能拿來截取螢幕上別的地方
+        if x < wx or y < wy or x + w > wx + ww or y + h > wy + wh:  # 只能看自己的視窗
             return None
         try:
-            return winctl.screen_white_fraction(x, y, w, h)
+            return winctl.window_white_fraction(hwnd, x - wx, y - wy, w, h)  # 換成相對於視窗左上角
         except OSError:
             return None
 

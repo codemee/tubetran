@@ -916,8 +916,16 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
     } catch (_) { logo = { prev: null, value: null, at: -1e9 }; } finally { logoBusy = false; }
   }
 
+  // hiddenAt：依字樣判斷「控制列收起」的時間。收起後字幕降回下緣，常會蓋住字樣區域而讀不到；這時若退回用時間估計，
+  //   估計值可能說「還在顯示」→ 字幕抬高 → 讀到字樣不在 → 又收起……字幕就上下彈跳。所以被蓋住時，
+  //   只有在 hiddenAt 之後滑鼠真的又動過（YouTube 會因此叫出控制列），才算顯示。
+  // pausedMiss：暫停中（state 2，YouTube 一定顯示控制列）卻一直讀不到字樣的起始時間。超過 LOGO_TRUST_MS 就判定偵測失準
+  //   （例如 YouTube 又改了介面），改用時間估計，直到再讀到字樣為止，免得全螢幕鈕在控制列出現時也不出來。
+  const LOGO_TRUST_MS = 2500;
+  let hiddenAt = -1e9, pausedMiss = 0, logoBroken = false, tickN = 0;
   setInterval(() => {
     const now = performance.now();
+    tickN++;
     const inside = stage.matches(":hover");
     if (inside && !st.inside) st.lastActivity = now;
     if (!inside && st.inside) st.leftAt = now;
@@ -925,16 +933,33 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
     st.overButton = fsBtn.matches(":hover") || $("sm").matches(":hover") || $("sbm").matches(":hover") || $("sp").matches(":hover");
     const hasVideo = $("empty").hidden;                         // 已經有影片（沒有影片時舞台上只有「貼上網址」的提示）
     if (inside && typeof api()?.cursor_pos === "function") pollCursor(); else lastCursor = null;
-    // 桌面版：看 YouTube 字樣在不在
-    const reg = logoRegion();
-    const covered = subtitleCoversLogo(reg);
-    if (hasVideo && !covered && typeof api()?.logo_fraction === "function") pollLogo(reg);
-    const logoFresh = hasVideo && !covered && now - logo.at < 700;
     const state = player?.getPlayerState?.();                    // player 是本檔案最上面用 let 宣告的，不在 window 上
     const paused = !(state === 1 || state === 3);                // 1 = 播放中、3 = 緩衝中；其餘（暫停、結束、尚未開始）都視為暫停
+    // 桌面版：看 YouTube 字樣在不在（讀的是我們視窗自己的內容，不受其他視窗遮擋）。每次約十幾毫秒，所以只在需要時讀：
+    // 滑鼠在播放區裡、剛移出不久，或暫停中（控制列一直顯示，降低頻率）。其餘時候（播放中、滑鼠在外面）控制列本來就會收起
+    const reg = logoRegion();
+    const covered = subtitleCoversLogo(reg);
+    const want = inside || now - st.leftAt < FS_HIDE_MS + 1000 || (paused && tickN % 4 === 0);
+    if (hasVideo && want && !covered && typeof api()?.logo_fraction === "function") pollLogo(reg);
+    const logoFresh = hasVideo && !covered && now - logo.at < 700;
     const reading = logoFresh ? fsLogoReading(logo.value, logo.prev) : null;   // 防抖：單次異常值不算
+    const seen = reading != null && reading >= FS_LOGO_MIN && reading <= FS_LOGO_MAX;
+    if (seen) { logoBroken = false; pausedMiss = 0; }
+    else if (reading != null && state === 2) {
+      pausedMiss ||= now;
+      if (now - pausedMiss > LOGO_TRUST_MS) logoBroken = true;
+    } else pausedMiss = 0;
+    let show;
+    if (reading != null && !logoBroken) show = fsShouldShow(st, now, paused, tracking, reading);
+    else if (covered && !logoBroken) {
+      // 被我們的字幕蓋住：收起之後滑鼠沒動過就維持收起（見上面 hiddenAt 的說明）
+      const moved = { ...st, lastActivity: st.lastActivity > hiddenAt ? st.lastActivity : -1e9, leftAt: st.leftAt > hiddenAt ? st.leftAt : -1e9 };
+      show = fsShouldShow(moved, now, paused, tracking, null);
+    } else show = fsShouldShow(st, now, paused, tracking, null);
+    const was = stage.classList.contains("active");
+    if (was && !show) hiddenAt = now;
     // 投影片模式沒有 YouTube 控制列可以跟：全螢幕鈕一直顯示
-    stage.classList.toggle("active", slideMode || fsShouldShow(st, now, paused, tracking, reading));
+    stage.classList.toggle("active", slideMode || show);
   }, 150);
 }
 

@@ -1,8 +1,8 @@
 // 全螢幕鈕何時顯示：跟著 YouTube 播放器的控制列。純函式，沒有任何 DOM 依賴，可以用 Node 直接測試。
 //
 // 最準的做法（桌面版）：直接看 YouTube 控制列右下角的「YouTube」字樣在不在。那個字樣永遠是白色、位置固定，
-// 並且和整個控制列一起出現、一起淡出。網頁讀不到跨網域 iframe 的像素，所以由桌面版從螢幕截取那一小塊，
-// 回傳「白色像素的比例」（有字樣約 0.36，沒有約 0；實測與頁面截圖逐點一致）。
+// 並且和整個控制列一起出現、一起淡出。網頁讀不到跨網域 iframe 的像素，所以由桌面版讀視窗自己的內容（PrintWindow），
+// 回傳那一小塊「白色像素的比例」（有字樣約 0.34～0.37，沒有約 0；2026-12 YouTube 字樣前多了紅底播放圖示，數值仍相同）。
 //
 // 偵測不到時（瀏覽器、被我們的字幕蓋住那塊區域、截取失敗）才退回用時間估計。實測 YouTube 在滑鼠停止移動後
 // 約 4 秒才收起控制列，所以估計值用 4 秒。
@@ -99,5 +99,7 @@
   root.nextCaptionMode = nextCaptionMode;
   root.parseCaptionMode = parseCaptionMode;
   root.FS_HIDE_MS = HIDE_MS;
+  root.FS_LOGO_MIN = LOGO_MIN;
+  root.FS_LOGO_MAX = LOGO_MAX;
   if (typeof module !== "undefined" && module.exports) module.exports = { fsShouldShow, fsLogoReading, fsHotkey, captionHotkey, bookmarkHotkey, playerKeyAction, resumeLastEnabled, pickResumeVideo, nextCaptionMode, parseCaptionMode, CAPTION_MODES, HIDE_MS, LOGO_MIN, LOGO_MAX };
 })(typeof window !== "undefined" ? window : globalThis);

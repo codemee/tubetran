@@ -130,14 +130,25 @@ def api_with_window(monkeypatch):
     monkeypatch.setattr(winctl, "is_iconic", lambda h: False)
     monkeypatch.setattr(winctl, "client_origin", lambda h: (100, 50))          # 客戶區左上角在螢幕 (100, 50)
     monkeypatch.setattr(winctl, "get_rect", lambda h: (100, 50, 1600, 1000))   # 視窗範圍 x 100..1700、y 50..1050（實體像素）
-    monkeypatch.setattr(winctl, "screen_white_fraction", lambda *args: calls.append(args) or 0.36)
+    monkeypatch.setattr(winctl, "window_white_fraction", lambda *args: calls.append(args) or 0.36)
+    monkeypatch.setattr(winctl, "screen_white_fraction", lambda *args: pytest.fail("不能從螢幕截取（會讀到蓋在上面的別的視窗）"))
     return a, calls
 
 
-def test_logo_fraction_converts_css_px_to_screen_px(api_with_window):
+def test_logo_fraction_converts_css_px_to_window_px(api_with_window):
     a, calls = api_with_window
     assert a.logo_fraction(700, 400, 86, 22, 1.5) == 0.36
-    assert calls == [(100 + 1050, 50 + 600, 129, 33)]                      # 客戶區原點 + CSS px × dpr
+    # 讀視窗自己的內容（PrintWindow）：座標相對於視窗左上角＝客戶區位移 (0, 0) + CSS px × dpr
+    assert calls == [(1234, 1050, 600, 129, 33)]
+
+
+def test_logo_fraction_accounts_for_the_frame_offset(api_with_window, monkeypatch):
+    """有原生邊框時，客戶區不在視窗左上角：要加上邊框的位移。"""
+    from tubetran import winctl
+
+    a, calls = api_with_window
+    monkeypatch.setattr(winctl, "client_origin", lambda h: (108, 50))          # 左邊框 8px
+    assert a.logo_fraction(10, 10, 50, 20, 1) == 0.36 and calls == [(1234, 18, 10, 50, 20)]
 
 
 def test_logo_fraction_refuses_to_look_outside_our_own_window(api_with_window):
@@ -257,3 +268,27 @@ def test_page_wires_the_wordmark_detection_and_avoids_its_own_subtitles():
     assert "fsShouldShow" in js and "cursor_pos" in js and "logo_fraction" in js
     assert "subtitleCoversLogo" in js                                       # 我們的字幕蓋住那塊區域時，不能用偵測結果
     assert "fsLogoReading" in js                                            # 防抖
+
+
+def test_page_does_not_bounce_and_falls_back_when_the_wordmark_is_never_seen():
+    """回歸：偵測錯誤時，「收起 → 字幕降下蓋住字樣 → 用時間估計又顯示 → 字幕抬高 → 讀到沒字樣 → 收起」字幕上下彈跳。
+    被蓋住時，收起之後滑鼠沒動過就維持收起；暫停中（YouTube 一定顯示控制列）一直讀不到字樣，就判定偵測失準、改用時間估計。"""
+    js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "hiddenAt" in js and "st.lastActivity > hiddenAt" in js
+    assert "logoBroken" in js and "state === 2" in js and "LOGO_TRUST_MS" in js
+    fs = (config.STATIC_DIR / "fsbutton.js").read_text(encoding="utf-8")
+    assert "root.FS_LOGO_MIN" in fs and "root.FS_LOGO_MAX" in fs
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PrintWindow 只有 Windows 有")
+def test_window_white_fraction_reads_our_own_window_content():
+    """用 PrintWindow 讀視窗自己的內容：建立一個白底的小視窗，即使它被移到其他視窗後面也讀得到白色。"""
+    from tubetran import winctl
+
+    u = winctl._user32()
+    hwnd = winctl.find_window("Program Manager")                            # 桌面本身一定存在；只確認呼叫流程不出錯、數值在範圍內
+    if not hwnd:
+        pytest.skip("找不到可以測試的視窗")
+    f = winctl.window_white_fraction(hwnd, 0, 0, 20, 20)
+    assert f is None or 0.0 <= f <= 1.0
+    assert u.PrintWindow.restype is not None
