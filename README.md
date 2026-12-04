@@ -128,7 +128,7 @@
 | 額外需求 | `desktop` 額外套件（pywebview）；Windows 需有 WebView2 | 無 |
 | 結束 | 關閉視窗 | `Ctrl+C` |
 
-**桌面模式的視窗（Windows）：** 沒有系統標題列與邊框，頁首右上角有自製的最小化、最大化／還原、關閉按鈕。拖曳頁首空白處或左上角圖示可以移動視窗，雙擊則最大化／還原（最大化時鋪滿螢幕工作區，不會蓋住工作列），視窗四邊與四角可以拖曳縮放。不想要這個外觀的話，加上 `--native-titlebar` 就會改用系統標題列。Linux 也是同樣的無框外觀（用 pywebview 的視窗 API 實作，尚在試用階段：拖曳頁首移動視窗時交給系統（X11、Wayland 都可以），遇到問題請加 `--native-titlebar`）；macOS 一律使用系統標題列。macOS 上全螢幕是讓播放區鋪滿視窗並讓整個視窗進入全螢幕；全螢幕鈕只能靠游標位置估計，滑鼠停止約 4 秒後隱藏，不像 Windows 能直接偵測 YouTube 控制列；桌面版點過影片後的 `F` 快捷鍵也只有 Windows 支援（macOS 請先點一下影片外面，或直接按全螢幕鈕）。
+**桌面模式的視窗（Windows／Linux／macOS）：** 沒有系統標題列與邊框，頁首右上角有自製的最小化、最大化／還原、關閉按鈕。拖曳頁首空白處或左上角圖示可以移動視窗，雙擊則最大化／還原（最大化時鋪滿螢幕工作區，不會蓋住工作列），視窗四邊與四角可以拖曳縮放。不想要這個外觀的話，加上 `--native-titlebar` 就會改用系統標題列。Linux 也是同樣的無框外觀（用 pywebview 的視窗 API 實作，尚在試用階段：拖曳頁首移動視窗時交給系統（X11、Wayland 都可以），遇到問題請加 `--native-titlebar`）；macOS 保留系統的紅黃綠按鈕，但標題列是透明的，頁首延伸到視窗最上緣兼任標題列（同樣可用 `--native-titlebar` 改回系統標題列）；右上角只留一顆「…」設定鈕，語言與主題在設定面板的「介面」頁次。macOS 上全螢幕是讓播放區鋪滿視窗並讓整個視窗進入全螢幕；全螢幕鈕只能靠游標位置估計，滑鼠停止約 4 秒後隱藏，不像 Windows 能直接偵測 YouTube 控制列；桌面版點過影片後的 `F` 快捷鍵也只有 Windows 支援（macOS 請先點一下影片外面，或直接按全螢幕鈕）。
 
 兩種模式共用同一份後端與前端。桌面模式的後端是同一個程序裡的背景執行緒，視窗關閉、程序結束，不會留下孤兒程序。
 
@@ -346,6 +346,8 @@ git push origin main v0.2.0
 **Release 說明：** 最前面是 `release-notes/<標籤>.md` 的「本版重點」（這一版新增、修正了什麼，使用者看得懂的描述，中英文並列），之後只附 GitHub 自動產生的變更記錄連結；下載與安裝方式寫在 README，不在每個 Release 裡重複。缺少該檔案時，流程會在最前面的測試階段就停下來，不會等到 PyPI 發布後才發現。
 
 **Windows ZIP 的驗證：** 打包後會把 `TubeTran.exe.config` 放進 ZIP，並用 `packaging/smoke_window.ps1` 對最後的 ZIP 模擬「從 GitHub 下載、解壓縮、雙擊」（替每個檔案加上網路來源標記後真的開視窗），另有拿掉設定檔的對照組（必須失敗）。原因與做法見[「Windows 打包與下載情境測試」](https://github.com/codemee/tubetran/blob/main/docs/zh-TW/windows-packaging.md)。
+
+**macOS 的標題列：** 保留系統的紅黃綠按鈕，標題列透明、頁首延伸到最上緣，由空的 `NSToolbar` 讓系統排好按鈕位置。從原始碼（uv 的 Python）執行時紅黃綠按鈕一定是舊版小按鈕，打包後的 App 才是大按鈕。做法與踩過的坑見[「主工具列兼任標題列（macOS 透明標題列）」](https://github.com/codemee/tubetran/blob/main/docs/zh-TW/macos-titlebar.md)。
 
 **Windows 11 的貼齊版面：** 滑鼠停在自繪的最大化鈕上會彈出貼齊版面選單。WebView2 把滑鼠擋在頂層視窗之外，所以要在按鈕上蓋一個透明子視窗。做法見[「自繪最大化鈕與 Windows 11 貼齊版面」](https://github.com/codemee/tubetran/blob/main/docs/zh-TW/windows-snap-layouts.md)。
 

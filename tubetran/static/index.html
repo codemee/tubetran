@@ -40,21 +40,51 @@
       <input id="url" placeholder="貼上 YouTube 網址，按 Enter 載入" data-i18n-attr="placeholder:url_ph" required autocomplete="off">
       <button class="btn primary" data-i18n="load">載入</button>
     </form>
-    <!-- 三態按鈕：每按一下切換到下一個狀態（自動 → 第二個 → 第三個 → 自動）。
-         圖示全部是單色向量（currentColor），不使用有自己顏色的字元／emoji。 -->
-    <div class="hdr-ctrls">
-      <!-- 設定：展開下方的設定面板（API 金鑰、翻譯模型、STT 模型）。圖示：三條帶旋鈕的滑桿 -->
+        <div class="hdr-ctrls">
+      <!-- 設定：展開下方的設定面板（一般、介面［語言與主題］、快捷鍵）。圖示：「…」 -->
       <button id="settings-btn" class="btn icon ctrl-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-panel"
               data-i18n-attr="title:set_btn;aria-label:set_btn">
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/>
+        <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/>
         </svg>
       </button>
       <div id="settings-panel" class="card" role="dialog" aria-labelledby="set-title" hidden>
         <h2 id="set-title" data-i18n="set_title">設定</h2>
         <div class="set-tabs" role="tablist">
           <button type="button" role="tab" id="tab-set" aria-selected="true" aria-controls="set-form" data-i18n="set_tab_general">一般</button>
+          <button type="button" role="tab" id="tab-ui" aria-selected="false" aria-controls="set-ui-pane" data-i18n="set_tab_ui">介面</button>
           <button type="button" role="tab" id="tab-keys" aria-selected="false" aria-controls="set-keys-pane" data-i18n="set_keys">快捷鍵</button>
+        </div>
+        <!-- 介面：語言與配色。分段選擇鈕，點了立即生效（只記在這台電腦的 localStorage），不需按「儲存」 -->
+        <div id="set-ui-pane" role="tabpanel" aria-labelledby="tab-ui" hidden>
+          <div class="fld">
+            <span id="seg-lang-label" data-i18n="lang_label">語言</span>
+            <div id="seg-lang" class="seg" role="radiogroup" aria-labelledby="seg-lang-label">
+              <button type="button" role="radio" data-v="auto" data-i18n-attr="title:lang_auto_t;aria-label:lang_auto_t">
+                <!-- 自動（跟隨系統語言）：地球 -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+              </button>
+              <button type="button" role="radio" data-v="zh-TW" data-i18n-attr="title:lang_zh_t;aria-label:lang_zh_t"><span class="txt" aria-hidden="true">中</span></button>
+              <button type="button" role="radio" data-v="en" data-i18n-attr="title:lang_en_t;aria-label:lang_en_t"><span class="txt" aria-hidden="true">EN</span></button>
+            </div>
+          </div>
+          <div class="fld">
+            <span id="seg-theme-label" data-i18n="theme_label">主題</span>
+            <div id="seg-theme" class="seg" role="radiogroup" aria-labelledby="seg-theme-label">
+              <button type="button" role="radio" data-v="auto" data-i18n-attr="title:theme_auto_t;aria-label:theme_auto_t">
+                <!-- 自動（跟隨系統配色）：半填色、半不填色的圓 -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+              </button>
+              <button type="button" role="radio" data-v="light" data-i18n-attr="title:theme_light_t;aria-label:theme_light_t">
+                <!-- 淺色：太陽 -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+              </button>
+              <button type="button" role="radio" data-v="dark" data-i18n-attr="title:theme_dark_t;aria-label:theme_dark_t">
+                <!-- 深色：月亮 -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
         <!-- 快捷鍵一覽：由 settings.js 依目前語言產生，高度固定、自己捲動 -->
         <div id="set-keys-pane" role="tabpanel" aria-labelledby="tab-keys" hidden>
@@ -94,28 +124,6 @@
              data-i18n-attr="title:set_ver_tip">TubeTran</a>
         </div>
       </div>
-      <button id="lang-btn" class="btn icon ctrl-btn" type="button" data-state="auto">
-        <!-- 自動（跟隨系統語言）：地球 -->
-        <svg class="st" data-s="auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
-        </svg>
-        <span class="st txt" data-s="zh-TW" aria-hidden="true">中</span>
-        <span class="st txt" data-s="en" aria-hidden="true">EN</span>
-      </button>
-      <button id="theme-btn" class="btn icon ctrl-btn" type="button" data-state="auto">
-        <!-- 自動（跟隨系統配色）：半填色、半不填色的圓 -->
-        <svg class="st" data-s="auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>
-        </svg>
-        <!-- 淺色：太陽 -->
-        <svg class="st" data-s="light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>
-        </svg>
-        <!-- 深色：月亮 -->
-        <svg class="st" data-s="dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/>
-        </svg>
-      </button>
     </div>
     <!-- 視窗按鈕：桌面版（無框視窗）才會顯示，由 desktop.js 啟用。圖示一律單色（currentColor） -->
     <div id="win-ctrls" hidden>

@@ -2,6 +2,8 @@
 
 🌐 [繁體中文](https://github.com/codemee/tubetran/blob/main/docs/zh-TW/windows-snap-layouts.md) ｜ English ｜ [Back to the README](https://github.com/codemee/tubetran/blob/main/README.en.md)
 
+For macOS (keeping the traffic lights with a transparent title bar) see ["The main toolbar as the title bar (macOS transparent title bar)"](https://github.com/codemee/tubetran/blob/main/docs/en/macos-titlebar.md).
+
 The Windows desktop window has no system title bar; the window buttons (minimize, maximize, close) are drawn by the web page. This page explains how the Windows 11 **Snap Layouts** flyout still appears when the pointer rests on the **maximize button**.
 
 The approach follows [FEditor's write-up](https://github.com/codemee/FEditor/blob/main/docs/windows-titlebar.en.md) (Rust / egui, no WebView), with one extra layer for WebView2.

@@ -39,8 +39,16 @@ const stageLabel = (s) => (I18N["zh-TW"]["stage_" + s] ? t("stage_" + s) : s);
 {
   const form = $("form"), main = document.querySelector(".col-main");
   const wide = matchMedia("(min-width: 961px)");
+  // 「…」設定鈕：右緣對齊右側影片清單（.col-side）的右緣。窄版面（單欄）時 .col-side 就是整個內容區，同樣適用
+  const side = document.querySelector(".col-side"), ctrls = document.querySelector(".hdr-ctrls");
+  const alignCtrls = () => {
+    ctrls.style.marginRight = "0px";
+    const gap = ctrls.getBoundingClientRect().right - side.getBoundingClientRect().right;
+    ctrls.style.marginRight = gap > 0 ? `${gap}px` : "";
+  };
   const alignForm = () => {
     form.style.marginRight = "";
+    alignCtrls(); // 要先排好設定鈕，網址列才能依它量出右緣
     if (!wide.matches) return;
     form.style.marginRight = "0px";
     const gap = form.getBoundingClientRect().right - main.getBoundingClientRect().right;
@@ -78,23 +86,15 @@ function setTheme(v) {
 }
 darkMQ.addEventListener("change", updateFavicon);
 
-// 三態按鈕：每按一下切換到下一個狀態（自動 → 淺色 → 深色 → 自動）
-const nextOf = (order, cur) => order[(order.indexOf(cur) + 1) % order.length];
-$("theme-btn").addEventListener("click", () => setTheme(nextOf(["auto", "light", "dark"], getTheme())));
-
-// 依目前狀態顯示對應圖示（由 CSS 依 data-state 處理），並更新提示文字
+// 設定面板「介面」頁次的分段選擇鈕：依目前的主題與語系標示選中的項目
 function paintCtrls() {
-  const th = getTheme(), lg = getLangPref();
-  const tb = $("theme-btn"), lb = $("lang-btn");
-  tb.dataset.state = th;
-  lb.dataset.state = lg;
-  const themeState = { auto: t("theme_auto_t"), light: t("theme_light_t"), dark: t("theme_dark_t") }[th];
-  const langState = { auto: t("lang_auto_t"), "zh-TW": t("lang_zh_t"), en: t("lang_en_t") }[lg];
-  const tt = t("ctrl_title", { label: t("theme_label"), state: themeState });
-  const lt = t("ctrl_title", { label: t("lang_label"), state: langState });
-  tb.title = tb.ariaLabel = tt;
-  lb.title = lb.ariaLabel = lt;
+  for (const [id, cur] of [["seg-theme", getTheme()], ["seg-lang", getLangPref()]])
+    for (const b of $(id).querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.v === cur));
 }
+$("seg-theme").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) setTheme(b.dataset.v);
+});
 
 // ── 語系 ──
 // auto（預設）跟隨瀏覽器語言：中文 → 繁體中文，其他 → English。切換時一併替換對應語系的標誌圖（由 CSS 依 data-lang 處理）
@@ -111,9 +111,10 @@ function onLangChange() {
   window.repaintDesktop?.();
   window.glossaryLang?.();
 }
-// 三態按鈕：自動（跟隨系統語言）→ 繁體中文 → English → 自動
-$("lang-btn").addEventListener("click", () => {
-  setLangPref(nextOf(["auto", "zh-TW", "en"], getLangPref()));
+$("seg-lang").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.dataset.v === getLangPref()) return;
+  setLangPref(b.dataset.v);
   onLangChange();
 });
 

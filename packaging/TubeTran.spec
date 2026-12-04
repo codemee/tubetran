@@ -41,6 +41,15 @@ exe = EXE(
     console=False,  # 視窗程式：不跳出主控台；命令列用法由 tubetran/cli.py 附著到父終端機
     icon=None if sys.platform == "darwin" else "../tubetran/static/logo/tubetran.ico",  # 執行檔（檔案總管、工作列）的圖示；視窗標題列則由 tubetran/cli.py 指定同一個檔案
 )
+if sys.platform == "darwin":
+    # PyInstaller 會把執行檔的 SDK 改成 Python 的（uv 的 Python 是 15.0），macOS 26 因此畫出舊版小紅黃綠按鈕。
+    # 若 bootloader 本身的 SDK ≥ 26 就恢復它並重新簽章。用到 PyInstaller 內部的 osx 模組，升級 PyInstaller 時要重新檢查
+    # （做法參考 ../picview 的 docs/windows-titlebar.md；專案已排除 tkinter，才可安全套用）
+    from PyInstaller.utils import osx as osxutils
+    _bootloader_sdk = osxutils.get_macos_sdk_version(exe._bootloader_file("run", ""))
+    if _bootloader_sdk >= (26, 0, 0):
+        osxutils.set_macos_sdk_version(exe.name, *_bootloader_sdk)
+        osxutils.sign_binary(exe.name, exe.codesign_identity, exe.entitlements_file)
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="TubeTran")
 
 # macOS：把資料夾版包成 TubeTran.app（之後再封裝成 .dmg）。圖示用 packaging/TubeTran.icns

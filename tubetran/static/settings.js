@@ -83,7 +83,7 @@
 
   async function open(needKey = false) {
     panel.hidden = false;
-    showTab(false); // 每次開啟都回到一般設定（需要輸入金鑰時也才看得到輸入框）
+    showTab("set"); // 每次開啟都回到一般設定（需要輸入金鑰時也才看得到輸入框）
     btn.setAttribute("aria-expanded", "true");
     setMsg(needKey ? "set_need_key" : "", needKey);
     await loadState();
@@ -160,15 +160,15 @@
   }
   paintKeys();
 
-  // 分頁：一般設定／快捷鍵
-  function showTab(keys) {
-    $("set-form").hidden = keys;
-    $("set-keys-pane").hidden = !keys;
-    $("tab-set").setAttribute("aria-selected", String(!keys));
-    $("tab-keys").setAttribute("aria-selected", String(keys));
+  // 分頁：一般設定／介面（語言、主題）／快捷鍵
+  const TABS = { set: ["tab-set", "set-form"], ui: ["tab-ui", "set-ui-pane"], keys: ["tab-keys", "set-keys-pane"] };
+  function showTab(name) {
+    for (const [k, [tab, pane]] of Object.entries(TABS)) {
+      $(pane).hidden = k !== name;
+      $(tab).setAttribute("aria-selected", String(k === name));
+    }
   }
-  $("tab-set").addEventListener("click", () => showTab(false));
-  $("tab-keys").addEventListener("click", () => showTab(true));
+  for (const [k, [tab]] of Object.entries(TABS)) $(tab).addEventListener("click", () => showTab(k));
 
   window.repaintSettings = () => { paint(); paintKeys(); }; // 切換介面語言時重畫動態文字
 

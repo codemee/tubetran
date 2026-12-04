@@ -113,18 +113,24 @@ body {
   :root:not([data-theme]) .brand-logo.dark { display: block; }
 }
 
-/* 右上角：語言與主題的三態按鈕。圖示一律用 currentColor（單色），依 data-state 只顯示目前狀態的那一個 */
+/* 右上角：設定鈕。圖示用 currentColor（單色） */
 .hdr-ctrls { display: flex; gap: 8px; flex: none; }
 .ctrl-btn { color: var(--text); }
-.ctrl-btn .st { display: none; width: 20px; height: 20px; }
-.ctrl-btn .st.txt { width: auto; height: auto; font-size: 15px; font-weight: 700; line-height: 1; letter-spacing: 0; }
-.ctrl-btn[data-state="auto"] .st[data-s="auto"],
-.ctrl-btn[data-state="light"] .st[data-s="light"],
-.ctrl-btn[data-state="dark"] .st[data-s="dark"],
-.ctrl-btn[data-state="zh-TW"] .st[data-s="zh-TW"],
-.ctrl-btn[data-state="en"] .st[data-s="en"] { display: block; }
 .ctrl-btn > svg.ico { width: 20px; height: 20px; }
 .ctrl-btn[aria-expanded="true"] { background: var(--surface-2); border-color: var(--primary); }
+
+/* macOS 透明標題列：工具列延伸到視窗最上緣，左側讓出紅黃綠按鈕（約 70px），列高 52 與 unified 標題列一致（cli.py 的 MAC_TOOLBAR_HEIGHT）。
+   窄視窗也維持單列（標題列高度固定，不能換行）：網址列縮短、讓出空間給右邊的按鈕 */
+.mac-unified .topbar { box-sizing: border-box; height: 52px; padding: 0 14px 0 82px; flex-wrap: nowrap; gap: 10px; }
+.mac-unified.mac-fs .topbar { padding-left: 14px; } /* 原生全螢幕沒有紅黃綠按鈕 */
+.mac-unified .brand { display: none; } /* 左上角已有紅黃綠按鈕，不放應用程式圖示 */
+.mac-unified #form { order: 0; flex: 1 1 0; min-width: 0; flex-basis: 0; margin: 0 0 0 auto; }
+.mac-unified #form #url { min-width: 0; }
+.mac-unified .hdr-ctrls { margin-left: 0; align-items: center; }
+.mac-unified #form { align-items: center; }
+.mac-unified #form #url, .mac-unified #form .btn.primary, .mac-unified .hdr-ctrls .btn.ctrl-btn { height: 34px; } /* 要蓋過後面的 #form .btn.primary 與 .btn.icon */
+.mac-unified .hdr-ctrls .btn.ctrl-btn { width: 34px; }
+.mac-unified #form #url { padding: 0 16px; border-radius: 12px; }
 
 /* ── 桌面版的無框視窗：自製視窗按鈕與邊緣縮放把手（desktop.js 啟用）── */
 .custom-chrome .topbar { padding-right: 0; }
@@ -173,7 +179,16 @@ body {
   padding: 6px 12px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
 .set-tabs button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
-#set-keys-pane[hidden], #set-form[hidden] { display: none; }
+#set-keys-pane[hidden], #set-form[hidden], #set-ui-pane[hidden] { display: none; }
+/* 介面頁次：分段選擇鈕（語言、主題） */
+#set-ui-pane .fld { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.seg { display: flex; border: 1px solid var(--border, rgba(128, 128, 128, .35)); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; display: grid; place-items: center; height: 36px; border: 0; background: transparent; color: var(--text); font: inherit; padding: 0; cursor: pointer; }
+.seg button svg { width: 20px; height: 20px; }
+.seg button .txt { font-size: 15px; font-weight: 700; line-height: 1; }
+.seg button + button { border-left: 1px solid var(--border, rgba(128, 128, 128, .35)); }
+.seg button:hover { background: var(--surface-2); }
+.seg button[aria-checked="true"] { background: var(--primary); color: #fff; }
 /* 快捷鍵一覽：固定高度，內容自己捲動 */
 #set-keys-pane small { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 #set-keys { max-height: 300px; overflow-y: auto; padding-right: 6px; }

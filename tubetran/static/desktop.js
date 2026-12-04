@@ -110,6 +110,12 @@
     if (!api || !api.window_state) { api = null; return; }
     let s;
     try { s = await api.window_state(); } catch (_) { api = null; return; }
+    if (s.mac_unified) { // macOS：透明標題列，工具列就是標題列；紅黃綠按鈕由系統畫在左上角
+      root.classList.add("mac-unified");
+      topbar.classList.add("pywebview-drag-region");
+      document.querySelector(".brand").classList.add("pywebview-drag-region");
+      return;
+    }
     if (!s.custom) return; // 使用系統標題列：不需要自製按鈕
     root.classList.add("custom-chrome");
     $("win-ctrls").hidden = false;
