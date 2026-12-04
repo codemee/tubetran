@@ -396,7 +396,7 @@ def test_js_api_does_not_expose_internal_state():
     public = {n for n in dir(cli._DesktopApi(True)) if not n.startswith("_")}
     assert public == {"open_external", "save_download", "set_fullscreen", "cursor_pos", "logo_fraction", "fullscreen_key_down", "caption_key_down", "bookmark_key_down", "subtitle_key", "set_unsaved", "window_state", "window_minimize", "window_toggle_maximize",
                       "window_move_begin", "window_move_to", "window_move_end", "window_close", "resize_begin", "resize_to", "resize_end",
-                      "set_window_title", "set_max_button"}
+                      "set_window_title", "set_max_button", "window_mac_zoom"}
 
 
 def test_set_window_title_syncs_window_and_rejects_bad_input():

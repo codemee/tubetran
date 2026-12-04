@@ -14,7 +14,8 @@ Starting with `--native-titlebar` turns this off and keeps the system title bar 
 | Traffic lights are the new large buttons | Packaged app only (see "Button size" below) |
 | Header stays on one row when the window is narrow | macOS mode, all widths |
 | Native fullscreen: left inset removed, header not covered | macOS |
-| Double-click the title bar to zoom the window | Not implemented |
+| Double-click empty header space to zoom the window (maximize/restore) | macOS |
+| When the window is wide enough the URL box's left edge lines up with the player, keeping a minimum gap from the traffic lights | macOS |
 
 ## Overview
 
@@ -60,7 +61,7 @@ The height is measured as `window height − contentLayoutRect height`. The page
 In `mac-unified` mode (`tubetran/static/style.css`):
 
 - The header is a fixed 52px with `flex-wrap: nowrap`. It used to wrap below 960px, dropping the URL box to a second row, but the title bar height is fixed and a wrapped row gets clipped; now it stays on one row, the URL box shrinks, and the buttons on the right keep their space.
-- Left padding is 82px to clear the traffic lights. Native fullscreen has no traffic lights, so the `mac-fs` class reduces it to 14px.
+- Left padding is `max(102px, --main-left)`: 102px clears the traffic lights (the buttons take about 76px, plus about 26px of space, similar to the gap in ordinary macOS window toolbars); `--main-left` is the distance from the window's left edge to the player's (`.col-main`) left edge, measured by `alignForm` in `app.js`. When the window is wide enough the URL box's left edge lines up with the player; otherwise it keeps at least 102px, so it never covers the traffic lights. For the same reason the URL box has no maximum width (both edges line up with the player). Native fullscreen has no traffic lights, so the `mac-fs` class lowers the minimum to 14px.
 - The app icon at the top left (`.brand`) is hidden; the traffic lights already occupy that spot.
 - The URL box, Load button and settings button are 34px tall, leaving 9px above and below in the 52px header; the form uses `align-items: center`.
 
@@ -77,6 +78,8 @@ On entering or leaving native fullscreen (`NSWindowDidEnterFullScreenNotificatio
 ### 6. Dragging the window
 
 The page covers the whole title bar, which blocks the system's drag area, so the pywebview drag region is used instead: in `mac-unified` mode `desktop.js` adds the `pywebview-drag-region` class to the header. `DRAG_REGION_DIRECT_TARGET_ONLY = True` (already set in `cli.py`) keeps the inputs and buttons inside from starting a drag, so only the header's empty space moves the window.
+
+**Double-click to zoom:** a `dblclick` on empty header space (`e.target === topbar`) in `desktop.js` calls the backend's `window_mac_zoom`, which runs `NSWindow.zoom_` on the main thread — the same system "zoom" as clicking the green button or double-clicking a native title bar, so it toggles between maximized and restored. pywebview's dragging is built from `mousedown`/`mousemove` in the page, so it doesn't swallow `dblclick`. Double-clicking the input or buttons doesn't trigger it.
 
 ## Button size: running from source always gives the old small buttons
 
@@ -114,13 +117,13 @@ macOS-native behavior can only be checked by hand on the packaged `.app`:
 - The traffic lights are the large buttons and sit on the same horizontal center line as the URL box and settings button; they stay put after enlarging and shrinking the window.
 - The header stays on one row at very narrow widths.
 - Entering and leaving native fullscreen doesn't cover the header or leave extra space on the left.
-- Press-and-drag on empty header space moves the window; the inputs and buttons still click normally without starting a drag.
+- Press-and-drag on empty header space moves the window and double-click maximizes/restores; the inputs and buttons still click normally without starting a drag or a zoom.
+- Slowly narrowing the window never brings the URL box closer to the traffic lights than the minimum gap; once the player's left edge is past that minimum, the URL box lines up with it.
 - The "…" button's right edge lines up with the library list's right edge, including when a scrollbar appears.
 
 ## Known limitations
 
-- Double-clicking the title bar to zoom the window is not implemented.
-- The 82px inset to the left of the traffic lights is a fixed value; AppKit isn't asked for the buttons' actual extent.
+- The 102px inset to the left of the traffic lights is a fixed value; AppKit isn't asked for the buttons' actual extent.
 
 ## References
 

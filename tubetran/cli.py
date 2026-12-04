@@ -548,6 +548,17 @@ class _DesktopApi:
             state["mac_unified"] = True
         return state
 
+    def window_mac_zoom(self):
+        """macOS 透明標題列：雙擊頁首空白處＝系統的「縮放」（跟點綠色按鈕、雙擊原生標題列一樣，最大化／還原）。"""
+        if not self._mac_unified or self._window is None:
+            return
+        try:
+            from PyObjCTools import AppHelper
+            win = self._window.native
+            AppHelper.callAfter(lambda: win.zoom_(None))  # NSWindow 只能在主執行緒操作
+        except Exception as e:  # noqa: BLE001
+            print(f"無法縮放視窗：{e}", file=sys.stderr)
+
     def window_minimize(self):
         if self._custom and self._window is not None:
             self._window.minimize()

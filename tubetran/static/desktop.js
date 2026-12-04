@@ -114,6 +114,8 @@
       root.classList.add("mac-unified");
       topbar.classList.add("pywebview-drag-region");
       document.querySelector(".brand").classList.add("pywebview-drag-region");
+      // 雙擊頁首空白處＝系統的縮放（最大化／還原）。拖曳由 pywebview 用 mousedown／mousemove 實作，不會吃掉 dblclick
+      topbar.addEventListener("dblclick", (e) => { if (e.target === topbar) api.window_mac_zoom(); });
       return;
     }
     if (!s.custom) return; // 使用系統標題列：不需要自製按鈕

@@ -48,6 +48,9 @@ const stageLabel = (s) => (I18N["zh-TW"]["stage_" + s] ? t("stage_" + s) : s);
   };
   const alignForm = () => {
     form.style.marginRight = "";
+    // macOS 透明標題列：頁首左內距取「紅黃綠按鈕的讓位」與「播放器左緣」較大者（--main-left，見 style.css 的 .mac-unified .topbar），
+    // 視窗夠寬時網址列左緣對齊播放器；不夠寬就保留讓位，不會蓋到紅黃綠按鈕
+    document.documentElement.style.setProperty("--main-left", `${main.getBoundingClientRect().left}px`);
     alignCtrls(); // 要先排好設定鈕，網址列才能依它量出右緣
     if (!wide.matches) return;
     form.style.marginRight = "0px";
