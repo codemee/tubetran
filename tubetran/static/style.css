@@ -827,4 +827,9 @@ body {
   .custom-chrome #form { margin-right: calc(14px + var(--sbw, 0px)); }
   .hdr-ctrls { margin-left: auto; }
   .topbar { padding: 10px 14px; }
+  /* 桌面版無框視窗：頂欄就是標題列，窄了也維持單列，網址列縮短（min-width: 0）而不是換行 */
+  .custom-chrome .topbar { flex-wrap: nowrap; padding-right: 0; }
+  .custom-chrome #form { order: 0; flex: 1 1 0; min-width: 0; margin: 0; }
+  .custom-chrome #form #url { min-width: 0; }
+  .custom-chrome .hdr-ctrls { margin-left: 0; }
 }
