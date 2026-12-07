@@ -22,8 +22,8 @@
 | 層 | 做什麼 | 位置 |
 |---|---|---|
 | AppKit | 標題列透明、隱藏標題文字、內容延伸到標題列下、裝一個空的 `NSToolbar` | `tubetran/cli.py` 的 `_apply_mac_unified_titlebar`、`_install_mac_toolbar` |
-| 網頁 | 加上 `mac-unified` class，頁首設為拖曳區域 | `tubetran/static/desktop.js` |
-| 樣式 | 頁首高度、左側讓位、窄視窗不換行、控制項尺寸 | `tubetran/static/style.css` 的 `.mac-unified` 區塊 |
+| 網頁 | 加上 `mac-unified` 與 `titlebar-toolbar` class，頁首設為拖曳區域（`setDragRegion`），雙擊空白處縮放（`onTopbarDblClick`） | `tubetran/static/desktop.js` |
+| 樣式 | 頁首高度、左側讓位、控制項尺寸；窄視窗不換行的規則與 Windows／Linux 共用 | `tubetran/static/style.css` 的 `.mac-unified` 與 `.titlebar-toolbar` 區塊 |
 | 打包 | 補回執行檔的 SDK 版本，才會畫大按鈕 | `packaging/TubeTran.spec` |
 
 ### 1. AppKit 設定
@@ -60,7 +60,7 @@ pywebview 在 macOS 的視窗物件（`window.native`）本身就是 `NSWindow`�
 
 `mac-unified` 模式下（`tubetran/static/style.css`）：
 
-- 頁首固定 52px 高，`flex-wrap: nowrap`。原本 960px 以下會換行、網址列掉到第二排，但標題列高度是固定的，換行會被切掉；改成單列，網址列縮短，讓出空間給右邊的按鈕。
+- 頁首固定 52px 高，`flex-wrap: nowrap`（這幾條單列規則在 `.titlebar-toolbar`，與 Windows／Linux 的無框視窗共用）。原本 960px 以下會換行、網址列掉到第二排，但標題列高度是固定的，換行會被切掉；改成單列，網址列縮短，讓出空間給右邊的按鈕。
 - 左內距是 `max(102px, --main-left)`：102px 讓出紅黃綠按鈕（按鈕約佔 76px，再留約 26px 的間距，和一般 macOS 視窗工具列的距離相近）；`--main-left` 是播放器（`.col-main`）左緣到視窗左緣的距離，由 `app.js` 的 `alignForm` 量出來。視窗夠寬時網址列左緣就對齊播放器，不夠寬時至少留 102px，不會蓋到紅黃綠按鈕；網址列也因此不設寬度上限（左右緣都對齊播放器）。原生全螢幕沒有紅黃綠按鈕，`mac-fs` class 把保底收成 14px。
 - 左上角的應用程式圖示（`.brand`）隱藏，紅黃綠按鈕已佔住那個位置。
 - 網址列、「載入」鈕與設定鈕高度 34px，在 52px 的頁首裡上下各留 9px，表單 `align-items: center`。
@@ -77,9 +77,9 @@ pywebview 在 macOS 的視窗物件（`window.native`）本身就是 `NSWindow`�
 
 ### 6. 拖曳視窗
 
-網頁內容蓋住整個標題列，系統的標題列拖曳區被擋住，所以改用 pywebview 的拖曳區域：`desktop.js` 在 `mac-unified` 模式把頁首的 `pywebview-drag-region` class 加上。`DRAG_REGION_DIRECT_TARGET_ONLY = True`（`cli.py` 已設定）讓裡面的輸入框與按鈕不觸發拖曳，只有頁首的空白處能拖動視窗。
+網頁內容蓋住整個標題列，系統的標題列拖曳區被擋住，所以改用 pywebview 的拖曳區域：`desktop.js` 在 `mac-unified` 模式用 `setDragRegion(true)` 把頁首的 `pywebview-drag-region` class 加上。`DRAG_REGION_DIRECT_TARGET_ONLY = True`（`cli.py` 已設定）讓裡面的輸入框與按鈕不觸發拖曳，只有頁首的空白處能拖動視窗。
 
-**雙擊縮放：** `desktop.js` 在頁首空白處（`e.target === topbar`）的 `dblclick` 呼叫後端的 `window_mac_zoom`，它在主執行緒執行 `NSWindow.zoom_`，和點綠色按鈕、雙擊原生標題列是同一個系統「縮放」，最大化與還原都會正常切換。pywebview 的拖曳是網頁用 `mousedown`／`mousemove` 實作的，不會吃掉 `dblclick`。雙擊輸入框或按鈕不會觸發。
+**雙擊縮放：** `desktop.js` 的 `onTopbarDblClick`（Windows／Linux 共用，動作換成自己的最大化）在頁首空白處的 `dblclick` 呼叫後端的 `window_mac_zoom`，它在主執行緒執行 `NSWindow.zoom_`，和點綠色按鈕、雙擊原生標題列是同一個系統「縮放」，最大化與還原都會正常切換。pywebview 的拖曳是網頁用 `mousedown`／`mousemove` 實作的，不會吃掉 `dblclick`。雙擊輸入框或按鈕不會觸發。
 
 ## 按鈕大小：從原始碼執行一定是舊版小按鈕
 

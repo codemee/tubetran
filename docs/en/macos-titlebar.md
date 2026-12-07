@@ -22,8 +22,8 @@ Starting with `--native-titlebar` turns this off and keeps the system title bar 
 | Layer | What it does | Where |
 |---|---|---|
 | AppKit | Transparent title bar, hidden title text, content extends under it, an empty `NSToolbar` | `_apply_mac_unified_titlebar` and `_install_mac_toolbar` in `tubetran/cli.py` |
-| Page | Adds the `mac-unified` class and makes the header a drag region | `tubetran/static/desktop.js` |
-| Styles | Header height, left inset, no wrapping when narrow, control sizes | the `.mac-unified` block in `tubetran/static/style.css` |
+| Page | Adds the `mac-unified` and `titlebar-toolbar` classes, makes the header a drag region (`setDragRegion`) and zooms on double-click (`onTopbarDblClick`) | `tubetran/static/desktop.js` |
+| Styles | Header height, left inset, control sizes; the no-wrap rules are shared with Windows/Linux | the `.mac-unified` and `.titlebar-toolbar` blocks in `tubetran/static/style.css` |
 | Packaging | Restores the executable's SDK version so the large buttons are drawn | `packaging/TubeTran.spec` |
 
 ### 1. AppKit setup
@@ -60,7 +60,7 @@ The height is measured as `window height − contentLayoutRect height`. The page
 
 In `mac-unified` mode (`tubetran/static/style.css`):
 
-- The header is a fixed 52px with `flex-wrap: nowrap`. It used to wrap below 960px, dropping the URL box to a second row, but the title bar height is fixed and a wrapped row gets clipped; now it stays on one row, the URL box shrinks, and the buttons on the right keep their space.
+- The header is a fixed 52px with `flex-wrap: nowrap` (the single-row rules live in `.titlebar-toolbar`, shared with the frameless Windows/Linux window). It used to wrap below 960px, dropping the URL box to a second row, but the title bar height is fixed and a wrapped row gets clipped; now it stays on one row, the URL box shrinks, and the buttons on the right keep their space.
 - Left padding is `max(102px, --main-left)`: 102px clears the traffic lights (the buttons take about 76px, plus about 26px of space, similar to the gap in ordinary macOS window toolbars); `--main-left` is the distance from the window's left edge to the player's (`.col-main`) left edge, measured by `alignForm` in `app.js`. When the window is wide enough the URL box's left edge lines up with the player; otherwise it keeps at least 102px, so it never covers the traffic lights. For the same reason the URL box has no maximum width (both edges line up with the player). Native fullscreen has no traffic lights, so the `mac-fs` class lowers the minimum to 14px.
 - The app icon at the top left (`.brand`) is hidden; the traffic lights already occupy that spot.
 - The URL box, Load button and settings button are 34px tall, leaving 9px above and below in the 52px header; the form uses `align-items: center`.
@@ -77,9 +77,9 @@ On entering or leaving native fullscreen (`NSWindowDidEnterFullScreenNotificatio
 
 ### 6. Dragging the window
 
-The page covers the whole title bar, which blocks the system's drag area, so the pywebview drag region is used instead: in `mac-unified` mode `desktop.js` adds the `pywebview-drag-region` class to the header. `DRAG_REGION_DIRECT_TARGET_ONLY = True` (already set in `cli.py`) keeps the inputs and buttons inside from starting a drag, so only the header's empty space moves the window.
+The page covers the whole title bar, which blocks the system's drag area, so the pywebview drag region is used instead: in `mac-unified` mode `desktop.js` adds the `pywebview-drag-region` class to the header via `setDragRegion(true)`. `DRAG_REGION_DIRECT_TARGET_ONLY = True` (already set in `cli.py`) keeps the inputs and buttons inside from starting a drag, so only the header's empty space moves the window.
 
-**Double-click to zoom:** a `dblclick` on empty header space (`e.target === topbar`) in `desktop.js` calls the backend's `window_mac_zoom`, which runs `NSWindow.zoom_` on the main thread — the same system "zoom" as clicking the green button or double-clicking a native title bar, so it toggles between maximized and restored. pywebview's dragging is built from `mousedown`/`mousemove` in the page, so it doesn't swallow `dblclick`. Double-clicking the input or buttons doesn't trigger it.
+**Double-click to zoom:** a `dblclick` on empty header space, handled by `onTopbarDblClick` in `desktop.js` (shared with Windows/Linux, which run their own maximize instead), calls the backend's `window_mac_zoom`, which runs `NSWindow.zoom_` on the main thread — the same system "zoom" as clicking the green button or double-clicking a native title bar, so it toggles between maximized and restored. pywebview's dragging is built from `mousedown`/`mousemove` in the page, so it doesn't swallow `dblclick`. Double-clicking the input or buttons doesn't trigger it.
 
 ## Button size: running from source always gives the old small buttons
 
