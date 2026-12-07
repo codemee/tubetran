@@ -5,6 +5,8 @@
 #
 # 同一個執行檔：直接執行 = 桌面模式；加 --server = 伺服器模式。
 import sys
+import tomllib
+from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
@@ -54,6 +56,8 @@ coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="TubeTran"
 
 # macOS：把資料夾版包成 TubeTran.app（之後再封裝成 .dmg）。圖示用 packaging/TubeTran.icns
 if sys.platform == "darwin":
+    # 「關於」面板的版本號讀 Info.plist；沒填時 PyInstaller 預設 0.0.0。唯一來源仍是 pyproject.toml
+    _version = tomllib.loads((Path(SPECPATH).parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     app = BUNDLE(
         coll,
         name="TubeTran.app",
@@ -62,6 +66,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "TubeTran",
             "CFBundleDisplayName": "水管譯工 TubeTran",
+            "CFBundleShortVersionString": _version,
+            "CFBundleVersion": _version,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
             # 網頁（YouTube 內嵌播放器）要連外網；本機後端只接受 127.0.0.1

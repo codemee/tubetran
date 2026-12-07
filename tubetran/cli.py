@@ -838,6 +838,7 @@ def run_desktop(native_titlebar: bool = False) -> int:
         # private_mode=False + storage_path：保留 localStorage（主題、語言設定）與 cookie
         # icon：視窗標題列／工作列的圖示。沒指定時 Windows 會用 python.exe 的圖示（開發模式）
         webview.start(
+            localization=_mac_menu_localization() if sys.platform == "darwin" else {},
             private_mode=False,
             storage_path=str(config.DATA_DIR / "webview"),
             # 打包後的 macOS App：Dock 圖示交給 App 套件的 .icns，執行前後都一樣；
@@ -855,6 +856,24 @@ def run_desktop(native_titlebar: bool = False) -> int:
     finally:
         backend.stop()
     return 0
+
+
+def _mac_menu_localization() -> dict[str, str]:
+    """macOS 應用程式選單（關於、隱藏、結束…）：pywebview 預設是英文，系統語言是中文時換成繁體中文。"""
+    try:
+        from AppKit import NSLocale
+        lang = str(NSLocale.preferredLanguages()[0])
+    except Exception:  # noqa: BLE001
+        return {}
+    if not lang.startswith("zh"):
+        return {}
+    return {
+        "cocoa.menu.about": "關於", "cocoa.menu.services": "服務", "cocoa.menu.view": "顯示方式",
+        "cocoa.menu.edit": "編輯", "cocoa.menu.hide": "隱藏", "cocoa.menu.hideOthers": "隱藏其他",
+        "cocoa.menu.showAll": "全部顯示", "cocoa.menu.quit": "結束", "cocoa.menu.fullscreen": "進入全螢幕",
+        "cocoa.menu.cut": "剪下", "cocoa.menu.copy": "拷貝", "cocoa.menu.paste": "貼上",
+        "cocoa.menu.selectAll": "全選",
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
