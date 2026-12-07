@@ -9,17 +9,27 @@
   let maximized = false;
   const isWin = /Windows/.test(navigator.userAgent);
 
+  // 頁首空白處與左上角的圖示都能拖曳（pywebview 只認「直接點到」帶這個 class 的元素，裡面的輸入框與按鈕不受影響）
+  function setDragRegion(on) {
+    topbar.classList.toggle("pywebview-drag-region", on);
+    document.querySelector(".brand").classList.toggle("pywebview-drag-region", on);
+  }
+
+  // 雙擊頁首空白處（或圖示）：macOS 是系統的縮放，其他系統是自己的最大化／還原
+  function onTopbarDblClick(action) {
+    topbar.addEventListener("dblclick", (e) => {
+      if (e.target === topbar || e.target.classList.contains("brand")) action();
+    });
+  }
+
   function paint() {
     root.classList.toggle("maxed", maximized);
     maxBtn.dataset.state = maximized ? "restore" : "max";
     maxBtn.title = t(maximized ? "win_restore" : "win_max");
     maxBtn.setAttribute("aria-label", maxBtn.title);
     // 最大化時不能拖曳移動（雙擊空白處或按還原鈕回到原本大小）
-    // 頁首空白處與左上角的圖示都能拖曳（pywebview 只認「直接點到」帶這個 class 的元素，裡面的輸入框與按鈕不受影響）。
-    // 最大化時不能拖曳移動（雙擊空白處或按還原鈕回到原本大小）
     // 只有 Windows 靠 pywebview 的拖曳區域；其他系統（Qt）它搬不動視窗，由 setupDrag 自己搬
-    topbar.classList.toggle("pywebview-drag-region", isWin && !maximized);
-    document.querySelector(".brand").classList.toggle("pywebview-drag-region", isWin && !maximized);
+    setDragRegion(isWin && !maximized);
     $("resize-handles").hidden = maximized;
     reportMaxButton();
   }
@@ -111,15 +121,14 @@
     let s;
     try { s = await api.window_state(); } catch (_) { api = null; return; }
     if (s.mac_unified) { // macOS：透明標題列，工具列就是標題列；紅黃綠按鈕由系統畫在左上角
-      root.classList.add("mac-unified");
-      topbar.classList.add("pywebview-drag-region");
-      document.querySelector(".brand").classList.add("pywebview-drag-region");
-      // 雙擊頁首空白處＝系統的縮放（最大化／還原）。拖曳由 pywebview 用 mousedown／mousemove 實作，不會吃掉 dblclick
-      topbar.addEventListener("dblclick", (e) => { if (e.target === topbar) api.window_mac_zoom(); });
+      root.classList.add("mac-unified", "titlebar-toolbar");
+      setDragRegion(true);
+      // 拖曳由 pywebview 用 mousedown／mousemove 實作，不會吃掉 dblclick
+      onTopbarDblClick(() => api.window_mac_zoom());
       return;
     }
     if (!s.custom) return; // 使用系統標題列：不需要自製按鈕
-    root.classList.add("custom-chrome");
+    root.classList.add("custom-chrome", "titlebar-toolbar");
     $("win-ctrls").hidden = false;
     maximized = !!s.maximized;
     paint();
@@ -131,9 +140,7 @@
       try { saveProgress(); } catch (_) {}      // 先記下播放進度
       setTimeout(() => api.window_close(), 120); // 讓進度的請求有時間送出
     });
-    topbar.addEventListener("dblclick", (e) => {
-      if (e.target === topbar || e.target.classList.contains("brand")) toggleMax();
-    });
+    onTopbarDblClick(toggleMax);
     setupDrag();
     window.repaintDesktop = paint; // 切換介面語言時更新按鈕提示
     // 視窗大小被外部改變（視窗管理程式、貼齊等）時，重新向後端確認是否仍是最大化，讓按鈕與縮放把手跟著對

@@ -119,15 +119,21 @@ body {
 .ctrl-btn > svg.ico { width: 20px; height: 20px; }
 .ctrl-btn[aria-expanded="true"] { background: var(--surface-2); border-color: var(--primary); }
 
+/* 工具列兼任標題列（desktop.js 在 macOS 透明標題列與 Windows／Linux 無框視窗都加上 titlebar-toolbar）：
+   標題列高度固定，窄了也維持單列，網址列縮短（min-width: 0）、設定鈕不被推到右邊，而不是換行 */
+.titlebar-toolbar .topbar { flex-wrap: nowrap; }
+.titlebar-toolbar #form { order: 0; flex: 1 1 0; min-width: 0; }
+.titlebar-toolbar #form #url { min-width: 0; }
+.titlebar-toolbar .hdr-ctrls { margin-left: 0; }
+
 /* macOS 透明標題列：工具列延伸到視窗最上緣，左側讓出紅黃綠按鈕（約 70px），列高 52 與 unified 標題列一致（cli.py 的 MAC_TOOLBAR_HEIGHT）。
    窄視窗也維持單列（標題列高度固定，不能換行）：網址列縮短、讓出空間給右邊的按鈕 */
-.mac-unified .topbar { box-sizing: border-box; height: 52px; padding: 0 14px 0 max(102px, var(--main-left, 0px)); flex-wrap: nowrap; gap: 10px; }
+.mac-unified .topbar { box-sizing: border-box; height: 52px; padding: 0 14px 0 max(102px, var(--main-left, 0px)); gap: 10px; }
 /* 102px 是紅黃綠按鈕的讓位（按鈕約佔 76px，再留約 26px 的間距，和一般 macOS 視窗工具列的距離相近）；--main-left 是播放器左緣到視窗左緣的距離（app.js 量測）。視窗夠寬時網址列左緣對齊播放器，不夠寬時至少留 102px */
 .mac-unified.mac-fs .topbar { padding-left: max(14px, var(--main-left, 0px)); } /* 原生全螢幕沒有紅黃綠按鈕 */
 .mac-unified .brand { display: none; } /* 左上角已有紅黃綠按鈕，不放應用程式圖示 */
-.mac-unified #form { order: 0; flex: 1 1 0; min-width: 0; flex-basis: 0; max-width: none; margin: 0 0 0 auto; } /* 不設上限：左緣對齊播放器、右緣由 app.js 對齊播放器右緣 */
-.mac-unified #form #url { min-width: 0; }
-.mac-unified .hdr-ctrls { margin-left: 0; align-items: center; }
+.mac-unified #form { max-width: none; margin: 0 0 0 auto; } /* 不設上限：左緣對齊播放器、右緣由 app.js 對齊播放器右緣 */
+.mac-unified .hdr-ctrls { align-items: center; }
 .mac-unified #form { align-items: center; }
 .mac-unified #form #url, .mac-unified #form .btn.primary, .mac-unified .hdr-ctrls .btn.ctrl-btn { height: 34px; } /* 要蓋過後面的 #form .btn.primary 與 .btn.icon */
 .mac-unified .hdr-ctrls .btn.ctrl-btn { width: 34px; }
@@ -827,9 +833,7 @@ body {
   .custom-chrome #form { margin-right: calc(14px + var(--sbw, 0px)); }
   .hdr-ctrls { margin-left: auto; }
   .topbar { padding: 10px 14px; }
-  /* 桌面版無框視窗：頂欄就是標題列，窄了也維持單列，網址列縮短（min-width: 0）而不是換行 */
-  .custom-chrome .topbar { flex-wrap: nowrap; padding-right: 0; }
-  .custom-chrome #form { order: 0; flex: 1 1 0; min-width: 0; margin: 0; }
-  .custom-chrome #form #url { min-width: 0; }
-  .custom-chrome .hdr-ctrls { margin-left: 0; }
+  /* 桌面版無框視窗：單列的部分見 .titlebar-toolbar；這裡只補右內距與邊距 */
+  .custom-chrome .topbar { padding-right: 0; }
+  .custom-chrome #form { margin: 0; }
 }
