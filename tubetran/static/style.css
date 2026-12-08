@@ -734,11 +734,17 @@ body {
 .item .tags .tagchip:hover, .item .tag-editor .tagchip:hover { background: rgba(0, 0, 0, .82); color: #fff; }
 .item .tags .tagchip.on, .item .tag-editor .tagchip.on { background: var(--primary); color: var(--on-primary); }
 .item .tags .tagchip.add { border: 1px dashed rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .45); }
-.tag-editor .tagchip.mine { cursor: default; }
-.tag-editor .tagchip button {
+.tagchip.mine { cursor: default; }
+.tagchip.mine button {
   border: 0; background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; padding: 0 0 0 2px; opacity: .75;
 }
-.tag-editor .tagchip button:hover { opacity: 1; color: #ff8a80; }
+.tagchip.mine button:hover { opacity: 1; color: #ff8a80; }
+/* 播放器下方的標籤列（目前這支影片） */
+#vtags { margin: 8px 2px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#vtags[hidden] { display: none; }
+#vtags .tag-input { flex: 0 1 180px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+#vtags .tag-input::placeholder { color: var(--muted); }
+#vtitle + #vtags + #progress, #vtitle + #vtags + #status, #vtags + #progress, #vtags + #status { margin-top: 10px; }
 .tag-input {
   flex: 1 1 90px; min-width: 80px; padding: 1px 8px; border-radius: 999px; font: inherit; font-size: 12px;
   border: 1px solid rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .7); color: #fff;

@@ -1285,6 +1285,7 @@ function applySubs(data) {
   $("transcript").hidden = false; // 預設維持收合
   $("dl-srt").hidden = $("dl-vtt").hidden = $("export-current").hidden = !data.complete; // 下載、匯出需等翻譯完成
   window.glossarySync?.(data); // 術語表鈕也要等翻譯完成才出現
+  renderVTags();
   renderList();
   if (slideMode) { // 換了影片（或字幕更新了）：停在目前位置的那一則
     if (slideIdx < 0) gotoSlide(Math.max(0, lastStarted(player?.getCurrentTime?.() || 0)));
@@ -1555,6 +1556,7 @@ function renderLibrary() {
     $("tag-filter").dataset.html = ""; $("tag-filter").innerHTML = "";
     $("library").innerHTML = `<div class="lib-empty">${t("lib_empty")}</div>`;
     $("lib-export-view").hidden = true;
+    renderVTags();
     return;
   }
   renderTagFilter(allTags());
@@ -1584,17 +1586,50 @@ function renderLibrary() {
   }
   shown.forEach((v) => { paintResume(v); paintStatus(v); });
   syncTitleFromLibrary();
+  renderVTags();
 }
 
 // 標籤列：點標籤可篩選；「＋ 標籤」進入編輯。編輯中改顯示可移除的標籤與輸入框
+// 標籤編輯區的內容（可移除的標籤＋輸入框＋✓）：影片卡片與播放器下方共用
+function tagEditorInner(v) {
+  return `${(v.tags || []).map((x) => `<span class="tagchip mine">${esc(x)}<button type="button" data-tagdel="${esc(x)}" title="${esc(t("tag_remove", { tag: x }))}" aria-label="${esc(t("tag_remove", { tag: x }))}">×</button></span>`).join("")}
+      <input class="tag-input" list="tag-suggest" maxlength="20" autocomplete="off" placeholder="${esc(t("tag_input_ph"))}" aria-label="${esc(t("tag_input_ph"))}">
+      <button type="button" class="tagchip on" data-tagdone title="${esc(t("tag_done"))}" aria-label="${esc(t("tag_done"))}">✓</button>`;
+}
+
+// 播放器下方：目前這支影片的標籤，常駐可編輯。輸入中的字與焦點在重畫時保留
+let vtKey = "", vtFocus = false;
+function renderVTags() {
+  const box = $("vtags"), v = videoId && library.find((x) => x.video_id === videoId);
+  if (!v) { box.hidden = true; vtKey = ""; return; }
+  box.hidden = false;
+  const key = JSON.stringify([v.video_id, v.tags, effLang()]);
+  if (key === vtKey) return;
+  vtKey = key;
+  const ae = document.activeElement;
+  const keep = box.contains(ae) && ae.classList.contains("tag-input") ? ae.value : null;
+  box.innerHTML = tagEditorInner(v);
+  const inp = box.querySelector(".tag-input");
+  if (keep !== null) inp.value = keep;
+  if (keep !== null || vtFocus) inp.focus();
+  vtFocus = false;
+}
+
+// 輸入框裡的字加入標籤；回傳有沒有字（✓ 用來判斷是「加入」還是「完成」）
+function commitTagInput(inp) {
+  const val = inp.value;
+  if (!val.trim()) return false;
+  inp.value = ""; // 先清空：addTag 會同步重畫，重畫時會保留輸入框目前的內容
+  const id = inp.closest(".item")?.dataset.id || videoId;
+  if (inp.closest("#vtags")) vtFocus = true; else focusEditor = true;
+  addTag(id, val);
+  return true;
+}
+
 function tagsHtml(v) {
   const tags = v.tags || [];
   if (v.video_id === editingId) {
-    return `<div class="tag-editor">
-      ${tags.map((x) => `<span class="tagchip mine">${esc(x)}<button type="button" data-tagdel="${esc(x)}" title="${esc(t("tag_remove", { tag: x }))}" aria-label="${esc(t("tag_remove", { tag: x }))}">×</button></span>`).join("")}
-      <input class="tag-input" list="tag-suggest" maxlength="20" autocomplete="off" placeholder="${esc(t("tag_input_ph"))}" aria-label="${esc(t("tag_input_ph"))}">
-      <button type="button" class="tagchip on" data-tagdone title="${esc(t("tag_done"))}" aria-label="${esc(t("tag_done"))}">✓</button>
-    </div>`;
+    return `<div class="tag-editor">${tagEditorInner(v)}</div>`;
   }
   return `<div class="tags">
     ${tags.map((x) => `<button type="button" class="tagchip${libTags.has(tagKey(x)) ? " on" : ""}" data-tag="${esc(tagKey(x))}">${esc(x)}</button>`).join("")}
@@ -1883,7 +1918,13 @@ $("library").addEventListener("click", (e) => {
     if (v) { focusEditor = true; saveTags(id, (v.tags || []).filter((x) => x !== tdel.dataset.tagdel)); }
     return;
   }
-  if (e.target.closest("[data-tagdone]")) { e.stopPropagation(); editingId = null; renderLibrary(); return; }
+  const done = e.target.closest("[data-tagdone]");
+  if (done) {
+    e.stopPropagation();
+    // 輸入框有字：把它加入標籤並繼續編輯；沒有字才結束編輯
+    if (!commitTagInput(done.parentElement.querySelector(".tag-input"))) { editingId = null; renderLibrary(); }
+    return;
+  }
   if (e.target.closest(".tag-editor")) return;
   if (e.target.closest("[data-ext]")) return; // 外部連結：只開 YouTube，不要同時開啟影片（開啟動作由上面的全域處理）
   const del =e.target.closest("[data-del]");
@@ -1897,24 +1938,48 @@ $("library").addEventListener("click", (e) => {
   // 點目前這支：失敗過的話就重試，否則不用重新載入
   if (item.dataset.id !== videoId || canRetry(library.find((v) => v.video_id === videoId) || {})) openUrl(item.dataset.id);
 });
-$("library").addEventListener("keydown", (e) => {
-  if (e.target.classList.contains("tag-input")) {
-    if (e.isComposing || e.keyCode === 229) return; // 輸入法選字中（例如注音按 Enter 確認），不要當成新增
-    const id = e.target.closest(".item").dataset.id, v = library.find((x) => x.video_id === id);
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      const val = e.target.value;
-      e.target.value = ""; // 先清空：addTag 會同步重畫，重畫時會保留輸入框目前的內容
-      focusEditor = true;
-      addTag(id, val);
-    } else if (e.key === "Backspace" && !e.target.value && v?.tags?.length) {
-      focusEditor = true;
-      saveTags(id, v.tags.slice(0, -1)); // 輸入框是空的時按 Backspace：移除最後一個標籤
-    } else if (e.key === "Escape") {
-      editingId = null; renderLibrary();
-    }
+// 標籤輸入框的鍵盤與選單處理：影片卡片與播放器下方共用
+function tagInputKey(e) {
+  if (!e.target.classList.contains("tag-input")) return false;
+  if (e.isComposing || e.keyCode === 229) return true; // 輸入法選字中（例如注音按 Enter 確認），不要當成新增
+  const inVt = !!e.target.closest("#vtags");
+  const id = e.target.closest(".item")?.dataset.id || videoId, v = library.find((x) => x.video_id === id);
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    commitTagInput(e.target);
+  } else if (e.key === "Backspace" && !e.target.value && v?.tags?.length) {
+    if (inVt) vtFocus = true; else focusEditor = true;
+    saveTags(id, v.tags.slice(0, -1)); // 輸入框是空的時按 Backspace：移除最後一個標籤
+  } else if (e.key === "Escape") {
+    if (inVt) e.target.blur(); else { editingId = null; renderLibrary(); }
+  }
+  return true;
+}
+// 從建議清單（datalist）點選既有標籤：直接加入。這種輸入事件不是打字（inputType 為空或 insertReplacementText）
+function tagInputPick(e) {
+  if (!e.target.classList.contains("tag-input")) return;
+  if (e.inputType && e.inputType !== "insertReplacementText") return;
+  const val = e.target.value.trim().toLowerCase();
+  if (val && allTags().some((x) => tagKey(x.label) === val)) commitTagInput(e.target);
+}
+$("vtags").addEventListener("keydown", tagInputKey);
+$("vtags").addEventListener("input", tagInputPick);
+$("library").addEventListener("input", tagInputPick);
+$("vtags").addEventListener("click", (e) => {
+  const tdel = e.target.closest("[data-tagdel]");
+  if (tdel) {
+    const v = library.find((x) => x.video_id === videoId);
+    if (v) { vtFocus = true; saveTags(videoId, (v.tags || []).filter((x) => x !== tdel.dataset.tagdel)); }
     return;
   }
+  // ✓：輸入框有字就加入；沒有字就只是把焦點收起來
+  if (e.target.closest("[data-tagdone]")) {
+    const inp = $("vtags").querySelector(".tag-input");
+    if (!commitTagInput(inp)) inp.blur();
+  }
+});
+$("library").addEventListener("keydown", (e) => {
+  if (tagInputKey(e)) return;
   if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("item")) {
     e.preventDefault();
     if (e.target.dataset.id !== videoId) openUrl(e.target.dataset.id);
