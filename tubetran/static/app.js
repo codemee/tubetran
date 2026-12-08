@@ -884,6 +884,8 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
   const activity = () => { st.lastActivity = performance.now(); };
   stage.addEventListener("mousemove", activity);                 // 滑鼠在我們自己的元素上移動（例如那顆鈕）
   document.addEventListener("fullscreenchange", () => { activity(); st.leftAt = performance.now(); }); // 進出全螢幕時先顯示一下
+  document.addEventListener("keydown", activity);                // 按鍵（空白鍵、方向鍵…）YouTube 也會叫出控制列
+  window.tubetranActivity = activity;                            // 播放狀態改變時也算（見 onStateChange）
 
   // YouTube 字樣的位置（CSS 像素，量過 6 種播放器大小、視窗化與全螢幕都一樣）：
   // 右緣離播放區右邊 59～60、垂直中心離底部 36～37、約 80x16。多取一點邊：右緣 57、寬 86、高 22。
@@ -926,6 +928,7 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
   // pausedMiss：暫停中（state 2，YouTube 一定顯示控制列）卻一直讀不到字樣的起始時間。超過 LOGO_TRUST_MS 就判定偵測失準
   //   （例如 YouTube 又改了介面），改用時間估計，直到再讀到字樣為止，免得全螢幕鈕在控制列出現時也不出來。
   const LOGO_TRUST_MS = 2500;
+  const BROWSER_HIDE_MS = 5200; // 純瀏覽器版全螢幕：沒有操作後多久收起（比 YouTube 自己的 4 秒長，因為網頁看不到滑鼠在影片上的動作）
   let hiddenAt = -1e9, pausedMiss = 0, logoBroken = false, tickN = 0;
   setInterval(() => {
     const now = performance.now();
@@ -960,6 +963,13 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
       const moved = { ...st, lastActivity: st.lastActivity > hiddenAt ? st.lastActivity : -1e9, leftAt: st.leftAt > hiddenAt ? st.leftAt : -1e9 };
       show = fsShouldShow(moved, now, paused, tracking, null);
     } else show = fsShouldShow(st, now, paused, tracking, null);
+    // 純瀏覽器（沒有桌面版的游標與字樣偵測）：滑鼠在 iframe 上動時網頁收不到事件，「在裡面就一直顯示」會讓字幕與按鈕一直停在原地。
+    // 改成：暫停中、滑鼠在按鈕上、或最近有已知的操作（我們自己的元素、按鍵、播放狀態改變、進出全螢幕）不久內才顯示，否則一起收起。
+    // 收起後要叫回來：按任意鍵、暫停，或把滑鼠移到右下角全螢幕鈕的位置
+    // 只在全螢幕時這樣處理；視窗內維持原本行為（滑鼠在播放區裡就一直顯示）
+    const inFs = !!document.fullscreenElement || stage.classList.contains("pseudo-fs");
+    const browserOnly = inFs && reading == null && !tracking && typeof api()?.cursor_pos !== "function";
+    if (browserOnly) show = st.overButton || paused || now - st.lastActivity < BROWSER_HIDE_MS;
     const was = stage.classList.contains("active");
     if (was && !show) hiddenAt = now;
     // 投影片模式沒有 YouTube 控制列可以跟：全螢幕鈕一直顯示
@@ -1001,6 +1011,7 @@ function createPlayer(id, start, onReady) {
     events: {
       onReady: () => { applyNativeCaptions(); onReady?.(); tryFocusPlayer(); },
       onStateChange: (e) => {
+        window.tubetranActivity?.();
         tryFocusPlayer();
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) wantPlayerFocus = false; // 影片已經出來了，不用再試
         // 字幕模組會在開始播放時才載入，因此每次開始播放都再套用一次（投影片模式也要，否則原字幕會出現）
