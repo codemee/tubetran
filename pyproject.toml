@@ -1,6 +1,6 @@
 [project]
 name = "tubetran"
-version = "0.1.43"
+version = "0.1.44"
 description = "水管譯工 (TubeTran)：播放 YouTube 並顯示 Claude 翻譯的雙語字幕"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -26,6 +26,7 @@ dependencies = [
     "av>=16,<19",
     "fastapi>=0.162.7",
     "faster-whisper>=1.2.1",
+    "keyring>=25.7.0",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.54.0",
     "yt-dlp[default]>=2026.10.26",

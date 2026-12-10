@@ -213,11 +213,11 @@ The settings button at the top right (left of the language button) opens a panel
 
 The bottom of the panel shows the program version (for example `TubeTran v0.1.9`); click it to open the releases on GitHub. On the command line, `tubetran --version` prints it too.
 
-Pressing "Save" writes to `settings.json` in the data folder and takes effect immediately for jobs started afterwards — no restart needed.
+Pressing "Save" takes effect immediately for jobs started afterwards — no restart needed. The API key goes into the system credential store; the model settings are written to `settings.json` in the data folder.
 
-> **The key is stored in plain text.** `settings.json` contains your API key, unencrypted and without using the system credential store; on macOS/Linux its file permissions are restricted to your user. Don't share or upload the data folder anywhere. When running from source the data folder is the project root, and `settings.json` is excluded by `.gitignore`.
+> **The key lives in the system credential store, not in a config file.** That is Windows Credential Manager (service name `TubeTran`), macOS Keychain, or the Linux Secret Service (GNOME Keyring / KWallet). A plain-text key left in `settings.json` by an older version is moved there automatically at startup and removed from the file. Only if the system has no usable credential store (e.g. Linux without a desktop session) does it fall back to `settings.json` (plain text; restricted to your user on macOS/Linux) — in that case don't share or upload the data folder anywhere.
 
-> **Priority (high → low):** ① operating-system environment variables ② `settings.json` saved by the settings panel ③ the legacy `.env` (read-only; the program no longer writes it, kept for compatibility) ④ built-in defaults. If `ANTHROPIC_API_KEY`, `TRANSLATE_MODEL` or `WHISPER_MODEL` is already set as an environment variable before startup, the panel locks that field and says where it comes from (changing it in the panel would have no effect). To change it, edit the environment variable, or remove it and then use the panel.
+> **Priority (high → low):** ① operating-system environment variables ② the key in the system credential store (for the models: `settings.json` saved by the settings panel) ③ the legacy `.env` (read-only; the program no longer writes it, kept for compatibility) ④ built-in defaults. If `ANTHROPIC_API_KEY`, `TRANSLATE_MODEL` or `WHISPER_MODEL` is already set as an environment variable before startup, the panel locks that field and says where it comes from (changing it in the panel would have no effect). To change it, edit the environment variable, or remove it and then use the panel.
 
 ### Environment variables
 
@@ -244,7 +244,7 @@ Contents:
 
 | Item | Description |
 | --- | --- |
-| `settings.json` | Settings saved by the settings panel: API key (plain text), translation model, STT model |
+| `settings.json` | Settings saved by the settings panel: translation model, STT model (the API key is in the system credential store; it is stored here only as a fallback when none is available) |
 | `.env` | (Optional, legacy) read-only; if present, the lowest-priority source of settings |
 | `cache/<video_id>/` | Per-video cache: `subs.json` (subtitles: raw fragments and regrouped sentences), `glossary.json` (glossary), `glossary_edited.json` (present when the glossary was edited by hand), `translated.json` (final result), `trans_partial.json` (translation checkpoint, removed when finished), `progress.json` (playback position), `tags.json` (tags; up to 10, 20 characters each), `audio.*` (audio, when there were no captions), `translated.pre-check.json` (backup taken before a manual check), `slides/` (slide-mode images: one JPEG per subtitle) |
 | `webview/` | The desktop app's browser data (theme and language settings, cookies); excluded by `.gitignore` |

@@ -1,13 +1,14 @@
 """可在介面調整的設定：API 金鑰、翻譯模型、語音辨識（STT）模型。
 
-儲存在資料資料夾的 settings.json，同時更新記憶體中的 config，
-所以改完立刻對「之後開始的任務」生效，不必重啟。優先順序見 config.py（環境變數 > settings.json > 舊式 .env）。
+模型存在資料資料夾的 settings.json；API 金鑰存進系統的憑證儲存區（credentials.py），
+沒有可用的儲存區時才退回 settings.json。同時更新記憶體中的 config，
+所以改完立刻對「之後開始的任務」生效，不必重啟。優先順序見 config.py（環境變數 > 憑證儲存區 > settings.json > 舊式 .env）。
 """
 import json
 import os
 import re
 
-from tubetran import __version__, config
+from tubetran import __version__, config, credentials
 
 MAX_STARS = 20
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
@@ -62,7 +63,7 @@ def validate(api_key: str | None, translate_model: str | None, whisper_model: st
 
 def _write_file(values: dict) -> None:
     """整份寫入 settings.json：先寫暫存檔再取代，中途失敗也不會留下寫到一半的設定。
-    檔案內含 API 金鑰（明文），所以在支援的系統上限定只有本人可讀寫（0600）。"""
+    平常不含金鑰；只有沒有憑證儲存區可用時才會退回存明文，所以在支援的系統上限定只有本人可讀寫（0600）。"""
     path = config.DATA_DIR / config.SETTINGS_FILENAME
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -88,13 +89,27 @@ def update(api_key: str | None, translate_model: str | None, whisper_model: str 
 
     # 以記憶體副本為底、再疊上磁碟內容：保留別處手動編輯過的欄位，也不會弄丟尚未寫進檔案的值
     values = {**config.USER_SETTINGS, **config.read_settings_file()}
-    if api_key is not None and api_key.strip():
-        values["api_key"] = api_key.strip()
+    new_key = api_key.strip() if api_key is not None and api_key.strip() else None
+    old_stored = config.stored_key()
+    in_store = False
+    if new_key:
+        in_store = credentials.save_key(new_key)  # 優先存進系統憑證儲存區；沒有可用的才退回 settings.json
+        if in_store:
+            values.pop("api_key", None)  # 同時清掉舊版留在檔案裡的明文金鑰
+        else:
+            values["api_key"] = new_key
     if translate_model is not None and "TRANSLATE_MODEL" not in locked:
         values["translate_model"] = translate_model.strip()
     if whisper_model is not None and "WHISPER_MODEL" not in locked:
         values["whisper_model"] = whisper_model.strip()
-    _write_file(values)  # 寫入失敗（OSError）就不更新記憶體，狀態維持一致
+    try:
+        _write_file(values)
+    except OSError:  # 寫入失敗就不更新記憶體，憑證儲存區也還原，狀態維持一致
+        if in_store:
+            credentials.save_key(old_stored) if old_stored else credentials.delete_key()
+        raise
+    if in_store:
+        config.set_stored_key(new_key)
 
     config.USER_SETTINGS.clear()
     config.USER_SETTINGS.update(values)
@@ -103,6 +118,26 @@ def update(api_key: str | None, translate_model: str | None, whisper_model: str 
     if "WHISPER_MODEL" not in locked and "whisper_model" in values:
         config.WHISPER_MODEL = values["whisper_model"]
     return current()
+
+
+def migrate_legacy_key() -> None:
+    """舊版把金鑰以明文放在 settings.json：啟動時搬進憑證儲存區並從檔案移除。
+    沒有可用的憑證儲存區就維持原狀（仍可使用），不會弄丟金鑰。"""
+    values = {**config.USER_SETTINGS, **config.read_settings_file()}
+    legacy = values.get("api_key")
+    if not isinstance(legacy, str) or not legacy.strip():
+        return
+    if not config.stored_key():
+        if not credentials.save_key(legacy.strip()):
+            return
+        config.set_stored_key(legacy.strip())
+    del values["api_key"]  # 憑證儲存區已經有金鑰（原本就有或剛搬進去），檔案裡的明文不再需要
+    try:
+        _write_file(values)
+    except OSError:
+        return
+    config.USER_SETTINGS.clear()
+    config.USER_SETTINGS.update(values)
 
 
 def translate_models() -> dict:

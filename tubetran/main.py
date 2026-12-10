@@ -14,6 +14,7 @@ from tubetran.services import export, subtitles
 async def lifespan(app: FastAPI):
     # 沒有 API 金鑰也要能啟動：使用者可以在介面的設定面板輸入；真正需要時（/api/process）才檢查
     config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    settings.migrate_legacy_key()  # 舊版明文放在 settings.json 的金鑰，搬進系統憑證儲存區
     yield
 
 

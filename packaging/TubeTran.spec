@@ -12,8 +12,9 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metada
 
 datas = [("../tubetran/static", "tubetran/static")]  # 前端靜態檔（config.STATIC_DIR = 套件目錄/static）
 datas += copy_metadata("tubetran")  # 讓打包後 importlib.metadata 讀得到版本號（tubetran/__init__.py 的 __version__）
+datas += copy_metadata("keyring")  # keyring 透過 entry points（metadata）找後端
 binaries = []
-hiddenimports = collect_submodules("uvicorn") + ["httptools", "websockets"]
+hiddenimports = collect_submodules("uvicorn") + collect_submodules("keyring.backends") + ["httptools", "websockets"]
 
 # 本機語音辨識：faster-whisper 的資料檔（VAD 模型）與 ctranslate2 的原生程式庫
 # yt_dlp_ejs：yt-dlp 解 YouTube 下載驗證用的 JS 腳本（資料檔，電腦上有 deno／node／bun 時才會用到）

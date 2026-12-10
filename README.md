@@ -213,11 +213,11 @@ uv run python -m tubetran --help          # 查看所有參數
 
 面板最下方顯示程式版本（例如 `TubeTran v0.1.9`），點一下可前往 GitHub 的發行版本；命令列也可用 `tubetran --version` 查詢。
 
-按「儲存」後寫入資料資料夾的 `settings.json`，對之後開始的任務立即生效，不必重啟。
+按「儲存」後立即生效（對之後開始的任務），不必重啟：API 金鑰存進系統的憑證儲存區，模型設定寫入資料資料夾的 `settings.json`。
 
-> **金鑰是以明文存放的。** `settings.json` 內含你的 API 金鑰，沒有加密，也沒有使用系統的憑證儲存區；在 macOS／Linux 上檔案權限會限定只有本人可讀寫。請不要把資料資料夾分享或上傳到任何地方。從原始碼執行時資料資料夾就是專案根目錄，`settings.json` 已被 `.gitignore` 排除。
+> **金鑰存在系統的憑證儲存區，不在設定檔裡。** Windows 是「認證管理員」（服務名稱 `TubeTran`）、macOS 是「鑰匙圈」、Linux 是 Secret Service（GNOME Keyring／KWallet）。舊版放在 `settings.json` 的明文金鑰，啟動時會自動搬進去並從檔案刪除。若系統沒有可用的憑證儲存區（例如沒有桌面環境的 Linux），才會退回存在 `settings.json`（明文，macOS／Linux 上限定只有本人可讀寫），此時請不要把資料資料夾分享或上傳到任何地方。
 
-> **優先順序（高 → 低）：** ① 作業系統的環境變數 ② 設定面板儲存的 `settings.json` ③ 舊式的 `.env`（只讀，程式不再寫入；為了相容舊版而保留）④ 內建預設值。如果 `ANTHROPIC_API_KEY`、`TRANSLATE_MODEL` 或 `WHISPER_MODEL` 在啟動前就已經由環境變數指定，面板會把該欄位鎖住並標示來源（在面板改也不會生效）；要改請修改環境變數，或移除它之後再用面板設定。
+> **優先順序（高 → 低）：** ① 作業系統的環境變數 ② 系統憑證儲存區裡的金鑰（模型則是設定面板儲存的 `settings.json`）③ 舊式的 `.env`（只讀，程式不再寫入；為了相容舊版而保留）④ 內建預設值。如果 `ANTHROPIC_API_KEY`、`TRANSLATE_MODEL` 或 `WHISPER_MODEL` 在啟動前就已經由環境變數指定，面板會把該欄位鎖住並標示來源（在面板改也不會生效）；要改請修改環境變數，或移除它之後再用面板設定。
 
 ### 環境變數
 
@@ -244,7 +244,7 @@ uv run python -m tubetran --help          # 查看所有參數
 
 | 項目 | 說明 |
 | --- | --- |
-| `settings.json` | 設定面板儲存的設定：API 金鑰（明文）、翻譯模型、STT 模型 |
+| `settings.json` | 設定面板儲存的設定：翻譯模型、STT 模型（API 金鑰在系統憑證儲存區；沒有可用的儲存區時才退回存這裡） |
 | `.env` | （選用，舊式）只讀；有的話作為最低優先順序的設定來源 |
 | `cache/<video_id>/` | 每支影片的快取：`subs.json`（字幕：原始片段與重組後的整句）、`glossary.json`（術語表）、`glossary_edited.json`（有這個檔表示術語表被手動編輯過）、`translated.json`（最終結果）、`trans_partial.json`（翻譯檢查點，完成後刪除）、`progress.json`（播放位置）、`tags.json`（標籤，最多 10 個、每個 20 字）、`audio.*`（無字幕時的音檔）、`translated.pre-check.json`（手動檢查前的備份）、`slides/`（投影片模式的畫面：每則字幕一張 JPEG） |
 | `webview/` | 桌面版的瀏覽器資料（主題與語言設定、cookie），已被 `.gitignore` 排除 |

@@ -95,16 +95,35 @@ WHISPER_MODEL = _resolve("WHISPER_MODEL", "whisper_model", "small")
 BATCH_SIZE = int(_resolve("TRANSLATE_BATCH_SIZE", None, "50"))
 
 
+_STORED_KEY: dict = {"loaded": False, "key": ""}  # 憑證儲存區裡的金鑰：第一次用到才讀，之後只在記憶體
+
+
+def stored_key() -> str:
+    """作業系統憑證儲存區裡的金鑰（沒有或沒有可用的儲存區就回空字串）。"""
+    if not _STORED_KEY["loaded"]:
+        from tubetran import credentials
+
+        _STORED_KEY.update(loaded=True, key=credentials.load_key() or "")
+    return _STORED_KEY["key"]
+
+
+def set_stored_key(key: str) -> None:
+    _STORED_KEY.update(loaded=True, key=key)
+
+
 def current_api_key() -> str:
-    """目前的 API 金鑰（沒有就回空字串）。每次呼叫都重新依優先順序查，環境變數隨時生效。"""
-    return _resolve("ANTHROPIC_API_KEY", "api_key", "")
+    """目前的 API 金鑰（沒有就回空字串）。
+    優先順序：環境變數 > 憑證儲存區 > settings.json（舊版明文，啟動時會自動搬進憑證儲存區）> 舊式 .env。
+    每次呼叫都重新查，環境變數隨時生效。"""
+    env = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    return env or stored_key() or _resolve("ANTHROPIC_API_KEY", "api_key", "")
 
 
 def get_api_key() -> str:
     key = current_api_key()
     if not key:
         raise RuntimeError(
-            "尚未設定 ANTHROPIC_API_KEY：請按右上角的設定鈕輸入，或設定同名的環境變數"
-            f"（設定檔：{DATA_DIR / SETTINGS_FILENAME}）。"
+            "尚未設定 ANTHROPIC_API_KEY：請按右上角的設定鈕輸入（會存進系統的憑證儲存區），"
+            f"或設定同名的環境變數（設定檔：{DATA_DIR / SETTINGS_FILENAME}）。"
         )
     return key
