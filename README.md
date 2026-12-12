@@ -134,6 +134,23 @@
 
 > **警告：** 伺服器模式沒有任何身分驗證。若用 `--host 0.0.0.0` 讓區網連線，同一網路的任何人都能使用你的 Claude API key 進行翻譯。請只在可信任的網路使用。
 
+## 遠端伺服器：在同一個介面看另一台機器的影片
+
+把另一台機器（以伺服器模式執行）加進來，就能在影片清單上方切換要看「本機」或「遠端」的影片。English: see [README.en.md](README.en.md#remote-servers-watch-another-machines-videos-in-the-same-ui).
+
+| 步驟 | 做法 |
+| --- | --- |
+| 1. 在遠端機器啟動 | `tubetran --server --host 0.0.0.0 --port 8000`（記得放行防火牆的埠號；先閱讀上方警告） |
+| 2. 在本機加入 | 設定 → **伺服器** 頁次 → 按標題旁的 **＋**，填名稱（選填）、IP 位址或主機名稱、埠號 → 儲存。每列右邊的 **－** 是移除 |
+| 3. 切換 | 影片清單最上方出現下拉選單，選「本機」或遠端伺服器 |
+
+- **切換時的播放器：** 先停止目前的影片並記下進度，再載入新來源上次看的那一支（停在上次位置，不自動播放；包含翻譯到一半的影片）。
+- **重新啟動：** 會記得上次的來源與影片；若上次是遠端但連不上，會自動切回本機並提示。
+- **遠端的所有操作都在遠端執行：** 翻譯、標籤、書籤、術語表、投影片、字幕下載、匯入匯出。貼上新網址時，由遠端那台下載與翻譯，使用的是**它的** API 金鑰。
+- **翻譯中切換：** 遠端會繼續翻譯，不受影響；切回去就能看到進度。
+- **設定不會互通：** API 金鑰與模型永遠只能在各自那台機器上改。
+- **運作方式：** 本機後端把請求轉送給設定過的伺服器（不是瀏覽器直接連線，所以遠端不需要任何額外設定）。
+
 ## 安裝與執行
 
 需要 [uv](https://docs.astral.sh/uv/)。Python 版本限定 3.12–3.13（較新的版本可能缺少部分依賴的預編譯套件）。主要在 Windows 11 上開發與測試；macOS 也可以執行（Apple 晶片可下載預先打包的 App，或從原始碼、`uv tool install` 執行）。
@@ -244,7 +261,7 @@ uv run python -m tubetran --help          # 查看所有參數
 
 | 項目 | 說明 |
 | --- | --- |
-| `settings.json` | 設定面板儲存的設定：翻譯模型、STT 模型（API 金鑰在系統憑證儲存區；沒有可用的儲存區時才退回存這裡） |
+| `settings.json` | 設定面板儲存的設定：翻譯模型、STT 模型、遠端伺服器清單（API 金鑰在系統憑證儲存區；沒有可用的儲存區時才退回存這裡） |
 | `.env` | （選用，舊式）只讀；有的話作為最低優先順序的設定來源 |
 | `cache/<video_id>/` | 每支影片的快取：`subs.json`（字幕：原始片段與重組後的整句）、`glossary.json`（術語表）、`glossary_edited.json`（有這個檔表示術語表被手動編輯過）、`translated.json`（最終結果）、`trans_partial.json`（翻譯檢查點，完成後刪除）、`progress.json`（播放位置）、`tags.json`（標籤，最多 10 個、每個 20 字）、`audio.*`（無字幕時的音檔）、`translated.pre-check.json`（手動檢查前的備份）、`slides/`（投影片模式的畫面：每則字幕一張 JPEG） |
 | `webview/` | 桌面版的瀏覽器資料（主題與語言設定、cookie），已被 `.gitignore` 排除 |
@@ -315,7 +332,7 @@ tubetran/
   main.py           FastAPI 路由與靜態檔
   jobs.py           背景任務、快取、影片庫、播放進度
   services/         subtitles（字幕）、sentences（片段重組成整句）、ytdl（yt-dlp 共用設定與下載）、frames（投影片畫面）、transcribe（Whisper）、translate（翻譯、術語表）、review（檢查）、export（SRT/VTT）
-  static/           前端（無建置步驟）：index.html、app.js、settings.js、desktop.js、i18n.js、linebreak.js（字幕折行）、style.css、logo/
+  static/           前端（無建置步驟）：index.html、app.js、settings.js、source.js（影片來源：本機／遠端）、desktop.js、i18n.js、linebreak.js（字幕折行）、style.css、logo/
 packaging/          PyInstaller 設定與啟動入口（launch.py）
 tests/              pytest
 ```

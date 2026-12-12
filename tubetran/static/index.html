@@ -53,6 +53,7 @@
         <div class="set-tabs" role="tablist">
           <button type="button" role="tab" id="tab-set" aria-selected="true" aria-controls="set-form" data-i18n="set_tab_general">一般</button>
           <button type="button" role="tab" id="tab-ui" aria-selected="false" aria-controls="set-ui-pane" data-i18n="set_tab_ui">介面</button>
+          <button type="button" role="tab" id="tab-remote" aria-selected="false" aria-controls="set-remote-pane" data-i18n="set_tab_remote">伺服器</button>
           <button type="button" role="tab" id="tab-keys" aria-selected="false" aria-controls="set-keys-pane" data-i18n="set_keys">快捷鍵</button>
         </div>
         <!-- 介面：語言與配色。分段選擇鈕，點了立即生效（只記在這台電腦的 localStorage），不需按「儲存」 -->
@@ -117,6 +118,22 @@
           <div class="set-actions">
             <span id="set-msg" role="status" aria-live="polite"></span>
             <button id="set-save" class="btn primary" data-i18n="set_save">儲存</button>
+          </div>
+        </form>
+        <!-- 遠端伺服器：每列一台（名稱、IP／主機、埠號），由 settings.js 產生；＋／－ 的說明放在 tooltip，按「儲存」才生效 -->
+        <form id="set-remote-pane" role="tabpanel" aria-labelledby="tab-remote" autocomplete="off" hidden>
+          <div class="fld">
+            <span class="remote-head">
+              <span data-i18n="set_remotes">遠端伺服器</span>
+              <button id="set-remote-add" class="btn icon" type="button" title="新增遠端伺服器" aria-label="新增遠端伺服器"
+                      data-i18n-attr="title:set_remote_add;aria-label:set_remote_add">+</button>
+            </span>
+            <div id="set-remotes"></div>
+            <small data-i18n="set_remotes_hint">其他以伺服器模式執行的機器。</small>
+          </div>
+          <div class="set-actions">
+            <span id="set-remote-msg" role="status" aria-live="polite"></span>
+            <button class="btn primary" data-i18n="set_save">儲存</button>
           </div>
         </form>
         <div class="set-ver">
@@ -327,6 +344,10 @@
     <aside class="col-side" aria-label="已翻譯的影片" data-i18n-attr="aria-label:side_title">
       <!-- 搜尋與標籤篩選：放在 #library 之外，清單重畫時不會失去輸入焦點 -->
       <!-- 搜尋＋匯入／匯出：影片庫是空的時只顯示「匯入」（從其他電腦帶過來） -->
+      <!-- 影片來源：本機或遠端伺服器（設定裡有加入遠端伺服器才出現，由 source.js 控制） -->
+      <div id="src-box" hidden>
+        <select id="src-select" aria-label="影片來源" data-i18n-attr="aria-label:src_label"></select>
+      </div>
       <div id="lib-top">
         <input id="lib-search" type="search" placeholder="搜尋標題或標籤" autocomplete="off" hidden
                data-i18n-attr="placeholder:lib_search_ph;aria-label:lib_search_ph">
@@ -373,6 +394,7 @@
     </div>
   </div>
   <script src="/static/i18n.js"></script>
+  <script src="/static/source.js"></script>
   <script src="/static/fsbutton.js"></script>
   <script src="/static/linebreak.js"></script>
   <script src="/static/search.js"></script>

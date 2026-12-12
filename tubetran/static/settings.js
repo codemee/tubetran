@@ -20,6 +20,15 @@
     el.className = msg.err ? "err" : "";
   }
 
+  // 「伺服器」分頁底部訊息
+  let rmsg = { key: "", err: false };
+  function setRMsg(key, err = false, params) { rmsg = { key, err, params }; paintRMsg(); }
+  function paintRMsg() {
+    const el = $("set-remote-msg");
+    el.textContent = rmsg.key ? t(rmsg.key, rmsg.params) : "";
+    el.className = rmsg.err ? "err" : "";
+  }
+
   function fillSelect(sel, ids, labels, current) {
     sel.replaceChildren();
     const list = ids.includes(current) || !current ? ids : [current, ...ids];
@@ -32,15 +41,63 @@
     sel.value = current;
   }
 
+  // ── 遠端伺服器：每列一台，按「儲存」才送出 ──
+  const remoteBox = $("set-remotes");
+  function addRemoteRow(r = {}) {
+    const row = document.createElement("div");
+    row.className = "remote-row";
+    row.dataset.id = r.id || "";
+    const input = (cls, val, type, phKey, extra = {}) => {
+      const el = Object.assign(document.createElement("input"), { type, className: cls, value: val ?? "", spellcheck: false, autocomplete: "off", ...extra });
+      el.dataset.phKey = phKey;
+      el.placeholder = t(phKey);
+      el.setAttribute("aria-label", t(phKey));
+      return el;
+    };
+    const del = Object.assign(document.createElement("button"), { type: "button", className: "btn icon", textContent: "−" });
+    del.dataset.rm = "";
+    del.title = t("set_remote_remove");
+    del.setAttribute("aria-label", del.title);
+    row.append(
+      input("r-name", r.name, "text", "set_remote_name_ph", { maxLength: 40 }),
+      input("r-host", r.host, "text", "set_remote_host_ph", { maxLength: 253 }),
+      input("r-port", r.port ?? 8000, "number", "set_remote_port_ph", { min: 1, max: 65535 }),
+      del,
+    );
+    remoteBox.appendChild(row);
+    return row;
+  }
+  function paintRemotes(list) {
+    remoteBox.replaceChildren();
+    for (const r of list || []) addRemoteRow(r);
+  }
+  function collectRemotes() {
+    return [...remoteBox.children]
+      .map((row) => ({
+        id: row.dataset.id || undefined,
+        name: row.querySelector(".r-name").value.trim(),
+        host: row.querySelector(".r-host").value.trim(),
+        port: row.querySelector(".r-port").value.trim(),
+      }))
+      .filter((r) => r.name || r.host); // 整列空白（按了新增卻沒填）就略過
+  }
+  $("set-remote-add").addEventListener("click", () => addRemoteRow().querySelector(".r-host").focus());
+  remoteBox.addEventListener("click", (e) => { if (e.target.closest("[data-rm]")) e.target.closest(".remote-row").remove(); });
+
   function paint() {
     if (!state) return;
+    for (const el of remoteBox.querySelectorAll("[data-ph-key]")) { // 切換語言：重畫提示文字
+      el.placeholder = t(el.dataset.phKey);
+      el.setAttribute("aria-label", el.placeholder);
+    }
+    for (const b of remoteBox.querySelectorAll("[data-rm]")) { b.title = t("set_remote_remove"); b.setAttribute("aria-label", b.title); }
+    paintRMsg();
     if (state.version) $("set-ver").textContent = `TubeTran ${/^\d/.test(state.version) ? "v" : ""}${state.version}`;
     const lk = state.locked || {};
     const lockMsg = (name) => t("set_locked", { name });
     keyIn.disabled = !!lk.api_key;
     tSel.disabled = !!lk.translate_model;
     wSel.disabled = !!lk.whisper_model;
-    $("set-save").disabled = !!(lk.api_key && lk.translate_model && lk.whisper_model);
 
     const key = $("set-key-hint");
     key.textContent = lk.api_key ? lockMsg("ANTHROPIC_API_KEY") : (state.has_key ? t("set_key_ok") : t("set_key_missing"));
@@ -71,6 +128,7 @@
     state = await (await fetch("/api/settings")).json();
     masked = state.api_key;
     keyIn.value = masked;
+    paintRemotes(state.remotes);
     return state;
   }
   async function loadModels() {
@@ -84,6 +142,7 @@
   async function open(needKey = false) {
     panel.hidden = false;
     showTab("set"); // 每次開啟都回到一般設定（需要輸入金鑰時也才看得到輸入框）
+    setRMsg("");
     btn.setAttribute("aria-expanded", "true");
     setMsg(needKey ? "set_need_key" : "", needKey);
     await loadState();
@@ -140,6 +199,25 @@
     }
   });
 
+  // 「伺服器」分頁有自己的儲存鈕，只送遠端伺服器清單
+  $("set-remote-pane").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setRMsg("set_saving");
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remotes: collectRemotes() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      state = data;
+      paintRemotes(data.remotes); // 換成後端整理過的清單（補上新的 id）
+      setRMsg("set_saved");
+      if (Source.setRemotes(data.remotes)) window.onSourceChange?.(Source.id); // 目前看的伺服器被移除：退回本機
+    } catch (err) {
+      setRMsg("set_failed", true, { err: serverMsg(err.message) });
+    }
+  });
+
   // 快捷鍵一覽（和實際的處理在 fsbutton.js／app.js／subpos.js；新增快捷鍵時也要更新這裡與 i18n 的 sc_*）
   const KEY_GROUPS = [
     ["sc_g_player", [
@@ -161,7 +239,7 @@
   paintKeys();
 
   // 分頁：一般設定／介面（語言、主題）／快捷鍵
-  const TABS = { set: ["tab-set", "set-form"], ui: ["tab-ui", "set-ui-pane"], keys: ["tab-keys", "set-keys-pane"] };
+  const TABS = { set: ["tab-set", "set-form"], ui: ["tab-ui", "set-ui-pane"], remote: ["tab-remote", "set-remote-pane"], keys: ["tab-keys", "set-keys-pane"] };
   function showTab(name) {
     for (const [k, [tab, pane]] of Object.entries(TABS)) {
       $(pane).hidden = k !== name;

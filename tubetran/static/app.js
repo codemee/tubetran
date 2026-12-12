@@ -110,6 +110,7 @@ function onLangChange() {
   libKey = ""; // 強制重畫影片庫，讓文字換成新語系
   renderLibrary();
   if (lastJob && !$("progress").hidden) showProgress(lastJob);
+  window.repaintSource?.();
   window.repaintSettings?.();
   window.repaintDesktop?.();
   window.glossaryLang?.();
@@ -363,8 +364,8 @@ function renderList() {
   $("overlay").innerHTML = "";
   tick(); // 立刻補回目前這一句，避免更新時字幕閃一下
   if (videoId) {
-    $("dl-srt").href = `/api/subtitles/${videoId}.srt?mode=${listMode()}`;
-    $("dl-vtt").href = `/api/subtitles/${videoId}.vtt?mode=${listMode()}`;
+    $("dl-srt").href = Source.url(`/api/subtitles/${videoId}.srt?mode=${listMode()}`);
+    $("dl-vtt").href = Source.url(`/api/subtitles/${videoId}.vtt?mode=${listMode()}`);
   }
 }
 
@@ -1057,7 +1058,7 @@ function syncSlideUi() {
 // 擷取是依字幕順序進行的，已經好的先用；還沒好的那幾則暫時看得到 YouTube 的介面。 ──
 let slides = { video_id: null, status: "none", ready: 0, total: 0, stamp: 0 }, slidePoll = null;
 
-const slideUrl = (i) => `/api/slides/${videoId}/${i}.jpg?v=${slides.stamp || "p"}`;
+const slideUrl = (i) => Source.url(`/api/slides/${videoId}/${i}.jpg?v=${slides.stamp || "p"}`);
 const slideReady = (i) => slides.video_id === videoId && i >= 0 && i < (slides.status === "done" ? slides.total : slides.ready);
 
 function showSlideImage() {
@@ -1367,14 +1368,19 @@ function resetView() {
 // ── 啟動時載入上次看的影片 ──
 // 記下最後開啟的影片 ID（只存在這台電腦的 localStorage），下次啟動時若它還在影片庫、也已處理完成，就直接載入並停在
 // 上次的播放位置（不自動播放）。可以在設定面板關閉；預設開啟。
-const LAST_KEY = "tubetran.lastVideo", RESUME_LAST_KEY = "tubetran.resumeLast";
+const RESUME_LAST_KEY = "tubetran.resumeLast";
+// 上次看的影片依來源分開記：本機沿用原本的鍵，遠端伺服器各自一個
+const lastKey = () => "tubetran.lastVideo" + (Source.id ? "." + Source.id : "");
 window.getResumeLast = () => { try { return resumeLastEnabled(localStorage.getItem(RESUME_LAST_KEY)); } catch (_) { return true; } };
 window.setResumeLast = (on) => { try { localStorage.setItem(RESUME_LAST_KEY, on ? "1" : "0"); } catch (_) {} };
-function openLastVideo() {
-  if (videoId || runId || !window.getResumeLast()) return; // 使用者已經自己開了影片，或關閉了這個功能
+// force：切換影片來源時用，不受「啟動時載入上次的影片」開關限制（那個開關只管啟動）
+function openLastVideo(force = false) {
+  if (videoId || (!force && (runId || !window.getResumeLast()))) return; // 使用者已經自己開了影片，或關閉了這個功能
   let id = null;
-  try { id = localStorage.getItem(LAST_KEY); } catch (_) {}
-  id = pickResumeVideo(id, library);
+  try { id = localStorage.getItem(lastKey()); } catch (_) {}
+  // 切換來源時，剛才看的可能是翻譯到一半的影片：也要接回去（啟動時則只載入已完成的）
+  const keep = force && library.some((v) => v.video_id === id && (v.status === "done" || v.status === "running"));
+  id = keep ? id : pickResumeVideo(id, library);
   if (id) openUrl(id, { cue: true });
 }
 
@@ -1395,7 +1401,7 @@ async function openUrl(url, opts = {}) {
     const id = info.video_id;
     resumeAt = info.position || 0;
     videoId = id;
-    try { localStorage.setItem(LAST_KEY, id); } catch (_) {}
+    try { localStorage.setItem(lastKey(), id); } catch (_) {}
     renderLibrary();
     loadVideo(id, resumeAt, !!opts.cue).then(() => { if (my === runId) tryFocusPlayer(); });
     loadLibrary(); // 處理中的影片會立刻出現在右側清單
@@ -1444,13 +1450,23 @@ $("url").addEventListener("blur", () => { urlJustFocused = false; });
 // ── 影片庫（已快取的影片，含翻譯進行中／中斷的） ──
 // cancelNotice：剛取消的「目前這支」影片的 ID。取消要等背景任務做完目前這一步才會真的結束，這段時間畫面下方顯示「已要求取消…」；
 // 影片庫裡那一項消失（取消完成）時，要把訊息換成「已取消」，不然會一直像是還在取消。
-let library = [], libRetry = 0, libTimer, libKey = "", cancelNotice = null;
+let library = [], libRetry = 0, libTimer, libKey = "", cancelNotice = null, libError = "";
 async function loadLibrary() {
   clearTimeout(libTimer);
+  const src = Source.id; // 等回應時使用者可能已經切換來源：舊來源的結果不要蓋掉新的
   let fetched = true;
+  libError = "";
   try {
-    library = await (await fetch("/api/library")).json();
-  } catch (_) { library = []; fetched = false; }
+    const res = await fetch("/api/library");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    if (src !== Source.id) return;
+    library = data;
+  } catch (err) {
+    if (src !== Source.id) return;
+    library = []; fetched = false;
+    if (src) libError = t("lib_remote_err", { name: Source.label(Source.remote || {}), err: serverMsg(err.message) });
+  }
   if (fetched && cancelNotice && !library.some((v) => v.video_id === cancelNotice)) {
     cancelNotice = null;
     setStatus(() => t("status_cancelled"));
@@ -1565,7 +1581,9 @@ function renderLibrary() {
   if (!library.length) {
     libKey = "";
     $("tag-filter").dataset.html = ""; $("tag-filter").innerHTML = "";
-    $("library").innerHTML = `<div class="lib-empty">${t("lib_empty")}</div>`;
+    $("library").innerHTML = libError
+      ? `<div class="lib-empty err">${esc(libError)}</div>`
+      : `<div class="lib-empty">${t("lib_empty")}</div>`;
     $("lib-export-view").hidden = true;
     renderVTags();
     return;
@@ -1815,6 +1833,7 @@ async function deleteVideo(id) {
 // 桌面版的 WebView 不允許直接下載，改由桌面版跳出「另存新檔」對話框；瀏覽器則照一般方式下載。
 // 回傳 {saved: 路徑}（桌面版）、{downloaded: true}（瀏覽器）、{cancelled: true}，失敗時丟出錯誤。
 async function downloadFile(path) {
+  path = Source.url(path); // 看的是遠端伺服器時，改走本機後端的代理網址
   const api = window.pywebview?.api;
   if (typeof api?.save_download === "function") {
     const r = await api.save_download(path);
@@ -1997,6 +2016,35 @@ $("library").addEventListener("keydown", (e) => {
   }
 });
 
+// 切換影片來源（本機／遠端伺服器）：收掉目前這支（進度記回原本的來源），換成新來源的影片庫
+// 原本那個來源看到哪一支，已經由 openUrl 記在它自己的 lastKey（連同 saveProgress 存的位置）；
+// 換過去之後就載入新來源上次看的那一支，停在上次的位置（不自動播放）。
+window.onSourceChange = async () => {
+  runId++; // 進行中的輪詢作廢
+  clearTimeout(libTimer);
+  try { player?.stopVideo(); } catch (_) {} // 播放器還是舊來源的影片：停掉並顯示空白提示
+  library = []; libError = ""; libKey = "";
+  resetView(); // 進度已由 source.js 在換來源之前存好
+  $("empty").hidden = false;
+  $("stage").classList.add("no-video");
+  setStatus(() => "");
+  await loadLibrary();
+  openLastVideo(true);
+};
+
+// 啟動：先取得遠端伺服器清單（確認上次選的來源還在），再載入影片庫；上次選的是遠端卻連不上，就改回本機
+async function startup() {
+  await Source.init();
+  const remote = Source.remote;
+  await loadLibrary();
+  if (Source.id && libError) {
+    Source.useLocal();
+    await loadLibrary();
+    setStatus(() => t("src_fallback", { name: Source.label(remote) }));
+  }
+  openLastVideo();
+}
+
 applyStaticI18n();
 paintCtrls();
-loadLibrary().then(openLastVideo); // 影片庫載入後，再決定要不要載入上次看的影片
+startup();

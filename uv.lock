@@ -1376,13 +1376,14 @@ wheels = [
 
 [[package]]
 name = "tubetran"
-version = "0.1.44"
+version = "0.1.45"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "av" },
     { name = "fastapi" },
     { name = "faster-whisper" },
+    { name = "httpx" },
     { name = "keyring" },
     { name = "python-dotenv" },
     { name = "uvicorn", extra = ["standard"] },
@@ -1410,6 +1411,7 @@ requires-dist = [
     { name = "av", specifier = ">=16,<19" },
     { name = "fastapi", specifier = ">=0.162.7" },
     { name = "faster-whisper", specifier = ">=1.2.1" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "keyring", specifier = ">=25.7.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "pywebview", marker = "extra == 'desktop'", specifier = ">=6.2.1" },

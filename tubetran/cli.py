@@ -33,7 +33,7 @@ MIN_WINDOW_SIZE = (400, 240)
 # 桌面版允許從網頁開啟的外部連結（見 _DesktopApi.open_external）
 EXTERNAL_PREFIXES = ("https://www.youtube.com/watch?v=", "https://github.com/codemee/tubetran")
 # 桌面版「另存新檔」只接受這些後端網址（見 _DesktopApi.save_download）：匯出檔、SRT／VTT 字幕
-DOWNLOAD_PATH = re.compile(r"/api/export(\?ids=[A-Za-z0-9_,-]*)?|/api/subtitles/[A-Za-z0-9_-]{11}\.(srt|vtt)(\?mode=(both|orig|trans))?")
+DOWNLOAD_PATH = re.compile(r"(/remote/[a-f0-9]{8})?(/api/export(\?ids=[A-Za-z0-9_,-]*)?|/api/subtitles/[A-Za-z0-9_-]{11}\.(srt|vtt)(\?mode=(both|orig|trans))?)")
 
 
 def download_filename(disposition: str) -> str:

@@ -46,9 +46,10 @@ def test_resuming_is_on_unless_explicitly_turned_off():
 
 def test_page_records_the_last_video_and_loads_it_without_autoplay():
     js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
-    assert 'localStorage.setItem(LAST_KEY, id)' in js                          # 開啟影片時記下
-    assert "loadLibrary().then(openLastVideo)" in js                           # 影片庫載入後才決定要不要開
-    assert "if (videoId || runId || !window.getResumeLast()) return;" in js    # 使用者已自己開影片、或關閉了功能：不動
+    assert 'localStorage.setItem(lastKey(), id)' in js                         # 開啟影片時記下（依來源分開記）
+    assert "await loadLibrary();" in js and "openLastVideo();\n}" in js        # 影片庫載入後才決定要不要開（startup）
+    assert "Source.useLocal();" in js                                          # 上次的遠端伺服器連不上：改回本機
+    assert "if (videoId || (!force && (runId || !window.getResumeLast()))) return;" in js   # 使用者已自己開影片、或關閉了功能：不動
     assert "openUrl(id, { cue: true })" in js and "player.cueVideoById" in js  # 只載入、停在位置，不自動播放
     assert "t(opts.cue ? \"resume_cued\" : \"resume_note\"" in js
 

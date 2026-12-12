@@ -1,8 +1,8 @@
 import re
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -329,6 +329,8 @@ class SettingsReq(BaseModel):
     api_key: str | None = Field(default=None, max_length=400)
     translate_model: str | None = Field(default=None, max_length=100)
     whisper_model: str | None = Field(default=None, max_length=100)
+    # 遠端伺服器清單：給了就整份取代（null 表示不變）；每項 {id?, name?, host, port}
+    remotes: list[dict] | None = Field(default=None, max_length=settings.MAX_REMOTES)
 
 
 @app.get("/api/settings")
@@ -339,7 +341,7 @@ def get_settings():
 @app.put("/api/settings")
 def put_settings(req: SettingsReq):
     try:
-        return settings.update(req.api_key, req.translate_model, req.whisper_model)
+        return settings.update(req.api_key, req.translate_model, req.whisper_model, req.remotes)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except OSError:
@@ -350,6 +352,42 @@ def put_settings(req: SettingsReq):
 def get_models():
     """兩個下拉選單的選項：翻譯模型向 Anthropic 查詢（需要有效金鑰），STT 模型取自 faster-whisper。"""
     return {"translate": settings.translate_models(), "whisper": settings.whisper_models()}
+
+
+# ── 遠端伺服器代理 ──
+# 影片庫可以切換到另一台以伺服器模式執行的機器：前端把 /api/... 改成 /remote/<id>/api/...，
+# 由這裡轉送到設定裡的那台機器。由本機後端轉送（而不是瀏覽器直接連），就不需要遠端開 CORS，
+# 網址裡也只能指到「設定過的」伺服器，不會變成任意轉送。
+_REMOTE_BLOCKED = ("api/settings", "api/models")  # 遠端的金鑰與模型設定只能在那台機器上改
+_REMOTE_FORWARD_HEADERS = ("content-type", "content-disposition", "cache-control")
+
+
+@app.api_route("/remote/{rid}/{path:path}", methods=["GET", "POST", "PUT", "DELETE"], include_in_schema=False)
+async def remote_proxy(rid: str, path: str, request: Request):
+    import httpx
+
+    remote = settings.find_remote(rid)
+    if not remote:
+        raise HTTPException(404, "找不到這台遠端伺服器（可能已在設定中移除）")
+    if not path.startswith("api/") or path.startswith(_REMOTE_BLOCKED):
+        raise HTTPException(403, "不允許存取這個遠端路徑")
+    label = remote["name"] or f"{remote['host']}:{remote['port']}"
+    host = f"[{remote['host']}]" if ":" in remote["host"] else remote["host"]
+    url = f"http://{host}:{remote['port']}/{path}"
+    headers = {"content-type": request.headers["content-type"]} if "content-type" in request.headers else {}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5)) as client:
+            r = await client.request(
+                request.method, url, params=request.query_params, content=await request.body(), headers=headers
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(504, f"遠端伺服器「{label}」沒有回應")
+    except httpx.HTTPError:
+        raise HTTPException(502, f"無法連線到遠端伺服器「{label}」，請確認它已用 --server 模式執行、位址與埠號正確")
+    return Response(
+        r.content, status_code=r.status_code,
+        headers={k: v for k, v in r.headers.items() if k.lower() in _REMOTE_FORWARD_HEADERS},
+    )
 
 
 # 前端檔案每次都要向伺服器確認有沒有更新（沒變就回 304，很便宜）。

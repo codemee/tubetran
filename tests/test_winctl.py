@@ -374,7 +374,7 @@ def test_window_does_not_scroll_only_the_area_below_the_toolbar_does():
     css = (config.STATIC_DIR / "style.css").read_text(encoding="utf-8")
     html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "html, body { height: 100%; overflow: hidden; }" in css
-    assert ".page-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }" in css
+    assert ".page-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; }" in css
     assert 'class="page-scroll"' in html and html.index('class="topbar"') < html.index('class="page-scroll"')
 
 

@@ -134,6 +134,23 @@ Both modes share the same backend and frontend. In desktop mode the backend is a
 
 > **Warning:** Server mode has no authentication. If you use `--host 0.0.0.0` to allow LAN access, anyone on the same network can use your Claude API key to run translations. Only do this on a network you trust.
 
+## Remote servers: watch another machine's videos in the same UI
+
+Add another machine (running in server mode) and a drop-down above the video list lets you switch between "This computer" and the remote. 中文：見 [README.md](README.md#遠端伺服器在同一個介面看另一台機器的影片)。
+
+| Step | How |
+| --- | --- |
+| 1. Start the remote | `tubetran --server --host 0.0.0.0 --port 8000` (open the port in its firewall; read the warning above first) |
+| 2. Add it locally | Settings → **Servers** tab → press **+** next to the title, enter a name (optional), IP address or hostname, and port → Save. The **−** at the end of a row removes it |
+| 3. Switch | Use the drop-down at the top of the video list to pick "This computer" or a remote server |
+
+- **The player when switching:** the current video is stopped and its progress saved, then the last video you watched in the new source is loaded (parked at the last position, no autoplay; this includes videos still being translated).
+- **Restart:** the last source and video are remembered; if the last one was a remote that can't be reached, it falls back to this computer and tells you.
+- **Everything on a remote runs on the remote:** translation, tags, bookmarks, glossary, slides, subtitle downloads, import/export. When you paste a new URL, the remote downloads and translates it using **its own** API key.
+- **Switching during a translation:** the remote keeps translating; switch back to see the progress.
+- **Settings are not shared:** the API key and models can only be changed on the machine they belong to.
+- **How it works:** your local backend forwards requests to the configured server (the browser never connects directly, so the remote needs no extra setup).
+
 ## Setup & run
 
 Requires [uv](https://docs.astral.sh/uv/). Python is limited to 3.12–3.13 (newer versions may lack prebuilt wheels for some dependencies). Developed and tested mainly on Windows 11; it also runs on macOS (a prebuilt app is available for Apple silicon, or run from source / `uv tool install`).
@@ -244,7 +261,7 @@ Contents:
 
 | Item | Description |
 | --- | --- |
-| `settings.json` | Settings saved by the settings panel: translation model, STT model (the API key is in the system credential store; it is stored here only as a fallback when none is available) |
+| `settings.json` | Settings saved by the settings panel: translation model, STT model, remote server list (the API key is in the system credential store; it is stored here only as a fallback when none is available) |
 | `.env` | (Optional, legacy) read-only; if present, the lowest-priority source of settings |
 | `cache/<video_id>/` | Per-video cache: `subs.json` (subtitles: raw fragments and regrouped sentences), `glossary.json` (glossary), `glossary_edited.json` (present when the glossary was edited by hand), `translated.json` (final result), `trans_partial.json` (translation checkpoint, removed when finished), `progress.json` (playback position), `tags.json` (tags; up to 10, 20 characters each), `audio.*` (audio, when there were no captions), `translated.pre-check.json` (backup taken before a manual check), `slides/` (slide-mode images: one JPEG per subtitle) |
 | `webview/` | The desktop app's browser data (theme and language settings, cookies); excluded by `.gitignore` |
@@ -315,7 +332,7 @@ tubetran/
   main.py           FastAPI routes and static files
   jobs.py           Background jobs, cache, library, playback progress
   services/         subtitles, sentences (regroup fragments into sentences), ytdl (shared yt-dlp options and downloads), frames (slide images), transcribe (Whisper), translate (incl. glossary), review (check), export (SRT/VTT)
-  static/           Frontend (no build step): index.html, app.js, settings.js, desktop.js, i18n.js, linebreak.js (subtitle wrapping), style.css, logo/
+  static/           Frontend (no build step): index.html, app.js, settings.js, source.js (video source: local / remote), desktop.js, i18n.js, linebreak.js (subtitle wrapping), style.css, logo/
 packaging/          PyInstaller configuration and launcher (launch.py)
 tests/              pytest
 ```

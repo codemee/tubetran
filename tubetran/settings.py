@@ -24,6 +24,52 @@ def mask_key(key: str) -> str:
     return key[:2] + "*" * min(len(key) - 4, MAX_STARS) + key[-2:]
 
 
+MAX_REMOTES = 20
+_REMOTE_ID = re.compile(r"^[a-f0-9]{8}$")
+_HOSTNAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+
+
+def normalize_remotes(items) -> list[dict]:
+    """整理遠端伺服器清單：每項 {id, name, host, port}。不合法就丟 ValueError（訊息給使用者看）。
+    id 由後端產生（沿用既有的），影片庫的代理網址靠它指到伺服器，網址裡不會出現任意主機。"""
+    import uuid
+
+    if not isinstance(items, list) or len(items) > MAX_REMOTES:
+        raise ValueError(f"遠端伺服器最多 {MAX_REMOTES} 台")
+    out, seen = [], set()
+    for it in items:
+        if not isinstance(it, dict):
+            raise ValueError("遠端伺服器的格式不正確")
+        host = str(it.get("host") or "").strip()
+        if not _HOSTNAME.match(host):
+            raise ValueError(f"遠端伺服器的 IP 位址或主機名稱格式不正確：{host or '（空白）'}")
+        try:
+            port = int(it.get("port"))
+        except (TypeError, ValueError):
+            raise ValueError(f"遠端伺服器 {host} 的埠號格式不正確") from None
+        if not 1 <= port <= 65535:
+            raise ValueError(f"遠端伺服器 {host} 的埠號必須在 1–65535 之間")
+        name = re.sub(r"\s+", " ", str(it.get("name") or "")).strip()[:40]
+        rid = it.get("id")
+        if not isinstance(rid, str) or not _REMOTE_ID.match(rid) or rid in seen:
+            rid = uuid.uuid4().hex[:8]
+        seen.add(rid)
+        out.append({"id": rid, "name": name, "host": host, "port": port})
+    return out
+
+
+def remotes() -> list[dict]:
+    """目前設定的遠端伺服器（settings.json 被手動改壞的項目直接略過）。"""
+    try:
+        return normalize_remotes(config.USER_SETTINGS.get("remotes") or [])
+    except ValueError:
+        return []
+
+
+def find_remote(rid: str) -> dict | None:
+    return next((r for r in remotes() if r["id"] == rid), None)
+
+
 def whisper_models() -> list[str]:
     """faster-whisper 官方支援的模型名稱（faster_whisper.utils._MODELS，與其 GitHub 原始碼一致）。"""
     from faster_whisper.utils import available_models
@@ -40,6 +86,7 @@ def current() -> dict:
         "api_key": mask_key(key),
         "translate_model": config.TRANSLATE_MODEL,
         "whisper_model": config.WHISPER_MODEL,
+        "remotes": remotes(),  # 以伺服器模式執行的其他機器，影片庫可切換過去看
         # 由作業系統環境變數指定的項目：優先於 settings.json，介面只能顯示、不能改
         "locked": {
             "api_key": "ANTHROPIC_API_KEY" in config.ENV_LOCKED,
@@ -75,9 +122,10 @@ def _write_file(values: dict) -> None:
     os.replace(tmp, path)
 
 
-def update(api_key: str | None, translate_model: str | None, whisper_model: str | None) -> dict:
-    """部分更新：欄位為 None 或空字串（金鑰）表示不變。"""
+def update(api_key: str | None, translate_model: str | None, whisper_model: str | None, remotes: list | None = None) -> dict:
+    """部分更新：欄位為 None 或空字串（金鑰）表示不變。remotes 給了就整份取代（可以是空清單）。"""
     validate(api_key, translate_model, whisper_model)
+    new_remotes = normalize_remotes(remotes) if remotes is not None else None
     locked = config.ENV_LOCKED
     # 環境變數優先：被鎖定的項目若要改成不同的值就拒絕（沿用目前值的就略過，前端會一併送出）
     if "ANTHROPIC_API_KEY" in locked and api_key is not None and api_key.strip():
@@ -102,6 +150,8 @@ def update(api_key: str | None, translate_model: str | None, whisper_model: str 
         values["translate_model"] = translate_model.strip()
     if whisper_model is not None and "WHISPER_MODEL" not in locked:
         values["whisper_model"] = whisper_model.strip()
+    if new_remotes is not None:
+        values["remotes"] = new_remotes
     try:
         _write_file(values)
     except OSError:  # 寫入失敗就不更新記憶體，憑證儲存區也還原，狀態維持一致
