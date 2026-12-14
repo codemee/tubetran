@@ -1017,7 +1017,7 @@ function renderEmbedStatus() {
   st.className = mine && local.status === "error" ? "err" : "";
   st.title = "";
   if (running) st.textContent = t("eb_downloading", { pct: Math.round((local.progress || 0) * 100) });
-  else if (mine && local.status === "error") { st.textContent = t("eb_error"); st.title = local.error || ""; }
+  else if (mine && local.status === "error") { st.textContent = t(local.unsupported ? "eb_unsupported" : "eb_error"); st.title = local.error || ""; }
   else st.textContent = "";
 }
 
@@ -1036,8 +1036,16 @@ async function pollLocal(id, method = "GET") {
   if (id !== videoId) return;
   try {
     const res = await fetch(`/api/local/${id}`, { method });
-    if (res.ok) applyLocal(await res.json());
-  } catch (_) { localPoll = setTimeout(() => pollLocal(id), 3000); } // 暫時連不上：稍後再試
+    if (res.ok) { applyLocal(await res.json()); return; }
+    // 404／405：那一端沒有這個功能（遠端伺服器還是舊版）；其他錯誤照實顯示
+    const old = res.status === 404 || res.status === 405;
+    let detail = `HTTP ${res.status}`;
+    try { detail = (await res.json()).detail || detail; } catch (_) {}
+    applyLocal({ video_id: id, status: "error", progress: 0, bytes: 0, error: String(detail), unsupported: old });
+  } catch (_) {
+    if (method === "POST") applyLocal({ video_id: id, status: "error", progress: 0, bytes: 0, error: "connection failed" });
+    else localPoll = setTimeout(() => pollLocal(id), 3000); // 暫時連不上：稍後再試
+  }
 }
 
 async function loadLocalStatus(id) {
