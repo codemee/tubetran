@@ -305,7 +305,21 @@ body {
   text-align: center; color: #aab4c8; font-size: 15px;
 }
 #empty[hidden] { display: none; }
-#player, #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+#player, #player iframe, #player.local { position: absolute; inset: 0; width: 100%; height: 100%; }
+video#player { background: #000; object-fit: contain; }
+/* 禁止嵌入：蓋住 YouTube 自己的錯誤畫面 */
+#embed-blocked { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 24px; background: #0e0f1a; color: #e8ecf6; }
+#embed-blocked[hidden] { display: none; }
+#stage.no-video #embed-blocked { display: none; }
+#embed-blocked .eb-box { max-width: 460px; text-align: center; }
+#embed-blocked .eb-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+#embed-blocked .eb-desc { font-size: 13.5px; line-height: 1.6; color: #aab4c8; margin-bottom: 16px; }
+#embed-blocked .eb-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#embed-blocked .btn { text-decoration: none; }
+#embed-blocked .btn.primary { background: var(--brand-fill, #ffc533); border-color: var(--brand-edge, #1f3d7a); color: #1b1b1b; }
+#embed-blocked .btn[disabled] { opacity: .6; cursor: default; }
+#eb-status { margin-top: 12px; font-size: 13px; color: #aab4c8; min-height: 1.2em; }
+#eb-status.err { color: #ff9b9b; }
 #stage.no-video #fs, #stage.no-video #player { visibility: hidden; }
 /* 字幕疊在影片上；不攔截點擊，避免擋住播放器操作 */
 #overlay {
@@ -361,6 +375,41 @@ body {
 }
 #fs:hover { background: rgba(255, 255, 255, .18); }
 #stage:fullscreen:not(.active), #stage.pseudo-fs:not(.active) { cursor: none; }
+/* ── 本機播放的控制列（#lp-bar，見 localplayer.js）：貼在播放區下緣，跟著 .active 淡入淡出；字幕在 .active 時抬到 86px 以上，不會被蓋住 ── */
+#lp-bar {
+  display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; flex-direction: column; gap: 2px;
+  padding: 26px 14px 8px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .7));
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+}
+#stage.unified #lp-bar { display: flex; }
+#stage.unified.active #lp-bar { opacity: 1; pointer-events: auto; }
+#stage.slides #lp-bar, #stage.no-video #lp-bar, #stage.unified #fs { display: none; } /* 投影片模式沒有控制列；全螢幕鈕在控制列裡 */
+#stage.unified #fs-tools { right: 20px; }   /* 全螢幕最上排的工具（字幕模式等）：沒有 YouTube 的上排圖示要避開，靠右 */
+#stage.local-player video#player { cursor: pointer; }
+/* 蓋在 YouTube 播放器上的透明層（統一控制列）：擋住它的介面，點擊交給我們（暫停／繼續、連點全螢幕）；控制列在它上面 */
+#yt-shield { display: none; }
+#stage.unified:not(.local-player):not(.slides):not(.no-video) #yt-shield { display: block; position: absolute; inset: 0; z-index: 1; cursor: pointer; }
+#lp-bar .lp-row { display: flex; align-items: center; gap: 8px; }
+#lp-bar .lp-grow { flex: 1; }
+#lp-bar button {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: #fff; cursor: pointer; transition: background .15s;
+}
+#lp-bar button:hover, #lp-bar button:focus-visible { background: rgba(255, 255, 255, .18); }
+#lp-bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .65)); }
+#lp-bar .i-play { fill: currentColor; }
+#lp-bar.paused .i-pause, #lp-bar:not(.paused) .i-play { display: none; }
+#lp-bar.muted .i-vol, #lp-bar:not(.muted) .i-mute { display: none; }
+#lp-time { font-size: 13px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .65); }
+#lp-bar input[type="range"] { -webkit-appearance: none; appearance: none; height: 16px; margin: 0; background: transparent; cursor: pointer; --pct: 0%; }
+#lp-bar input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--pct), rgba(255, 255, 255, .3) var(--pct));
+}
+#lp-bar input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, .6);
+}
+#lp-seek { width: 100%; }
+#lp-vol { width: 80px; }
 /* 全螢幕的工具列：只在全螢幕出現，放在最上排、YouTube 音量圖示的左邊，和全螢幕鈕同步顯示／隱藏。
    由左到右是：書籤鈕（這支影片有書籤才有）、字幕模式鈕、YouTube 的音量／CC／設定。用 flex 排，沒有書籤時書籤鈕不占位置，
    字幕模式鈕永遠緊鄰音量。YouTube 的上排圖示垂直中心離上緣約 24px、音量圖示約 28px 寬、左緣離右邊約 155px（1920 寬全螢幕實測），

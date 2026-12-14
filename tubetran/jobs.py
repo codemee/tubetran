@@ -8,7 +8,7 @@ import time
 from dataclasses import asdict, dataclass
 
 from tubetran import config
-from tubetran.services import frames, review, sentences, subtitles, transcribe, translate
+from tubetran.services import frames, localvideo, review, sentences, subtitles, transcribe, translate
 
 
 @dataclass
@@ -575,6 +575,7 @@ def delete_video(video_id: str) -> str:
         raise ValueError("不合法的影片 ID")
     with _lock:
         _cancel_slides(video_id)
+        _cancel_local(video_id)
         job = _jobs.get(video_id)
         if job and job.status == "running":
             job.cancelled = True
@@ -728,7 +729,9 @@ def _run_slides(job: SlideJob, times: list[float]) -> None:
     try:
         shutil.rmtree(out, ignore_errors=True)  # 舊的（字幕已經變了）不要了
         out.mkdir(parents=True, exist_ok=True)
-        video = frames.download_video(vid, out, check, on_download)
+        video = local_file(vid)  # 已經下載到本機播放的影片（同樣 1080p 優先）就直接用，不要重複下載
+        if video is None:
+            video = frames.download_video(vid, out, check, on_download)
         job.stage, job.progress = "extracting", 0.0
 
         def on_frame(n: int):
@@ -766,6 +769,102 @@ def slide_image(video_id: str, index: int):
         return None
     p = slides_dir(video_id) / f"{index:04d}.jpg"
     return p if p.exists() else None
+
+
+# ── 本機播放：影片禁止嵌入時，下載影片到 cache/<id>/local/video.mp4 讓網頁用 <video> 播放 ──
+@dataclass
+class LocalJob:
+    video_id: str
+    status: str = "running"  # running | done | error
+    progress: float = 0.0
+    error: str = ""
+    cancelled: bool = False
+
+
+_local_jobs: dict[str, LocalJob] = {}
+
+
+def local_dir(video_id: str):
+    return config.CACHE_DIR / video_id / "local"
+
+
+def local_file(video_id: str):
+    """本機播放檔；還沒準備好時回傳 None。"""
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        return None
+    p = localvideo.final_path(local_dir(video_id))
+    return p if p.exists() else None
+
+
+def _cancel_local(video_id: str) -> None:
+    """要求正在下載本機播放檔的任務停下來（呼叫端持有 _lock）。"""
+    lj = _local_jobs.pop(video_id, None)
+    if lj and lj.status == "running":
+        lj.cancelled = True
+
+
+def local_status(video_id: str) -> dict:
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        raise ValueError("不合法的影片 ID")
+    job = _local_jobs.get(video_id)
+    if job and job.status != "done":
+        return {**asdict(job), "bytes": 0}
+    p = local_file(video_id)
+    if p:
+        return {"video_id": video_id, "status": "done", "progress": 1.0, "error": "", "bytes": p.stat().st_size}
+    return {"video_id": video_id, "status": "none", "progress": 0.0, "error": "", "bytes": 0}
+
+
+def start_local(video_id: str) -> dict:
+    """開始下載本機播放檔（已經有或正在下載就不重複）。"""
+    status = local_status(video_id)
+    if status["status"] in ("done", "running"):
+        return status
+    with _lock:
+        job = _local_jobs.get(video_id)
+        if job and job.status == "running":
+            return {**asdict(job), "bytes": 0}
+        job = LocalJob(video_id)
+        _local_jobs[video_id] = job
+    threading.Thread(target=_run_local, args=(job,), daemon=True).start()
+    return {**asdict(job), "bytes": 0}
+
+
+def _run_local(job: LocalJob) -> None:
+    vid = job.video_id
+    out = local_dir(vid)
+
+    def check():
+        if job.cancelled:
+            raise Cancelled
+
+    def on_progress(p: float):
+        check()
+        job.progress = p
+
+    try:
+        localvideo.download_local(vid, out, check, on_progress)
+        job.status, job.progress = "done", 1.0
+    except Cancelled:
+        shutil.rmtree(out, ignore_errors=True)
+        with _lock:
+            if _local_jobs.get(vid) is job:
+                _local_jobs.pop(vid, None)
+    except Exception as e:  # noqa: BLE001 - 回報給網頁
+        job.status, job.error = "error", f"{type(e).__name__}: {e}"[:300]
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def delete_local(video_id: str) -> bool:
+    """刪除本機播放檔（下載中就先要求停下）。回傳原本有沒有。"""
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        raise ValueError("不合法的影片 ID")
+    d = local_dir(video_id)
+    existed = d.exists()
+    with _lock:
+        _cancel_local(video_id)
+    shutil.rmtree(d, ignore_errors=True)
+    return existed
 
 
 # ── 匯出／匯入：把翻好的影片帶到其他電腦 ──

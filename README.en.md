@@ -31,6 +31,14 @@ One program, two ways to run it: a **desktop app** (just run it) or a **server**
   - Images are captured in subtitle order and shown as soon as they are ready; the ones not ready yet still show YouTube's overlays for a moment. Next time slide mode uses them directly, and switching is instant.
   - Reprocessing a video (the sentences change) captures them again; exports do not include these images, so another computer captures them the first time it enters slide mode.
   - When you no longer need them, press the trash-can icon in the toolbar (the confirmation shows how much space they use); slide mode captures them again next time.
+- Videos that block embedding: some owners don't allow playback on other sites (YouTube shows "Video unavailable"). TubeTran detects this and shows a notice with two choices:
+  | Button | What it does |
+  |---|---|
+  | Download for local playback | Downloads the video (1080p preferred; shared with slide mode, so it is never downloaded twice) to this computer, then continues from where you were in the built-in player; subtitles, line jumping and slide mode all keep working. Personal study only; the video file is never exported or shared |
+  | Open on YouTube | Watch it on YouTube in your browser |
+  - A downloaded video plays locally from then on; a "Delete local video" icon appears in the toolbar (the confirmation shows the space used), and you can download it again later.
+  - When connected to a remote server, the video is downloaded on that machine.
+- Unified controls (Settings → Interface → "Unified controls (experimental)", off by default): YouTube videos use the same control bar as local playback (play / pause, seek, time, volume, fullscreen) and YouTube's own is hidden; click the picture to pause / resume, double-click for fullscreen. YouTube's play button, title bar and other overlays may still appear.
 - The subtitle list (below the player, expandable) follows playback: the line being played is highlighted and scrolled to the middle, and clicking any line jumps there. Scrolling through the list yourself pauses following; press "Back to current line" at the bottom right to return to the line being played.
 - Search subtitles (the magnifier in the toolbar): find words in the subtitle list; matches are highlighted (the current one darker, with an outline) and the list scrolls to that line.
 

@@ -240,6 +240,41 @@ def slide_image(video_id: str, index: int):
     return FileResponse(p, media_type="image/jpeg")
 
 
+@app.get("/api/local/{video_id}")
+def get_local(video_id: str):
+    """本機播放檔的狀態（none／running／done／error）。影片禁止嵌入時，改成下載到本機用 <video> 播放。"""
+    try:
+        return jobs.local_status(video_id)
+    except ValueError:
+        raise HTTPException(400, "不合法的影片 ID")
+
+
+@app.post("/api/local/{video_id}")
+def start_local(video_id: str):
+    """開始下載本機播放檔（已經有或正在下載就直接回報）。"""
+    try:
+        return jobs.start_local(video_id)
+    except ValueError:
+        raise HTTPException(400, "不合法的影片 ID")
+
+
+@app.delete("/api/local/{video_id}")
+def delete_local(video_id: str):
+    try:
+        return {"deleted": jobs.delete_local(video_id)}
+    except ValueError:
+        raise HTTPException(400, "不合法的影片 ID")
+
+
+@app.get("/api/local/{video_id}/video.mp4")
+def local_video(video_id: str):
+    """本機播放檔（FileResponse 支援 Range，<video> 才能拖曳進度條）。"""
+    p = jobs.local_file(video_id)
+    if p is None:
+        raise HTTPException(404, "影片還沒下載好")
+    return FileResponse(p, media_type="video/mp4")
+
+
 @app.get("/api/export")
 def export_videos(ids: str = ""):
     """匯出已翻譯的影片（ids：以逗號分隔的影片 ID；空的表示全部）。回傳一個可下載的 JSON 檔。"""
@@ -359,7 +394,7 @@ def get_models():
 # 由這裡轉送到設定裡的那台機器。由本機後端轉送（而不是瀏覽器直接連），就不需要遠端開 CORS，
 # 網址裡也只能指到「設定過的」伺服器，不會變成任意轉送。
 _REMOTE_BLOCKED = ("api/settings", "api/models")  # 遠端的金鑰與模型設定只能在那台機器上改
-_REMOTE_FORWARD_HEADERS = ("content-type", "content-disposition", "cache-control")
+_REMOTE_FORWARD_HEADERS = ("content-type", "content-disposition", "cache-control", "content-range", "accept-ranges")
 
 
 @app.api_route("/remote/{rid}/{path:path}", methods=["GET", "POST", "PUT", "DELETE"], include_in_schema=False)
@@ -374,7 +409,7 @@ async def remote_proxy(rid: str, path: str, request: Request):
     label = remote["name"] or f"{remote['host']}:{remote['port']}"
     host = f"[{remote['host']}]" if ":" in remote["host"] else remote["host"]
     url = f"http://{host}:{remote['port']}/{path}"
-    headers = {"content-type": request.headers["content-type"]} if "content-type" in request.headers else {}
+    headers = {k: request.headers[k] for k in ("content-type", "range") if k in request.headers}  # range：遠端的本機播放影片要能拖曳進度條
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5)) as client:
             r = await client.request(

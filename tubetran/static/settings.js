@@ -175,6 +175,11 @@
   resumeBox.checked = window.getResumeLast();
   resumeBox.addEventListener("change", () => window.setResumeLast(resumeBox.checked));
 
+  // 統一控制列：記在這台電腦（app.js 的 getUnifiedControls／setUnifiedControls），切換就生效
+  const unifiedBox = $("set-unified");
+  unifiedBox.checked = window.getUnifiedControls();
+  unifiedBox.addEventListener("change", () => window.setUnifiedControls(unifiedBox.checked));
+
   $("set-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = { translate_model: tSel.value, whisper_model: wSel.value };

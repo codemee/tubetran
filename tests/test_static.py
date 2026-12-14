@@ -68,7 +68,7 @@ def test_slide_mode_hides_youtube_controls_and_steps_through_subtitles():
     js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
     assert "controls: 0" in js and "(slideMode || holdFrame)" in js
     # 回歸：開始播放時一定要先套用「隱藏 YouTube 原字幕」，再處理投影片模式的暫停（原本提早 return，原字幕會出現）
-    assert js.index("PlayerState.PLAYING) applyNativeCaptions()") < js.index("(slideMode || holdFrame)")
+    assert js.index("PS.PLAYING) applyNativeCaptions()") < js.index("(slideMode || holdFrame)")
     assert "PageDown" in js and "ArrowRight" in js                    # 簡報遙控器送 PageUp／PageDown
     assert 'toggle("active", slideMode || show)' in js                         # 沒有 YouTube 控制列可跟：全螢幕鈕一直顯示
     css = _css()
@@ -251,3 +251,13 @@ def test_cancel_message_is_replaced_when_the_cancel_finishes():
     assert 'setStatus(() => t("status_cancelled"))' in js
     assert re.search(r"function resetView\(\) \{\s*cancelNotice = null;", js)                    # 換影片：不再更新
     assert i18n.count("status_cancelled:") == 2                                                 # 中文、英文各一
+
+
+def test_unified_controls_markup_and_wiring():
+    """統一控制列：控制列、YouTube 上的透明層、設定開關都在，app.js 用 PlayerBar 接上 YouTube 播放器。"""
+    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    for el in ('id="lp-bar"', 'id="yt-shield"', 'id="set-unified"', 'id="lp-seek"', 'id="lp-fs"'):
+        assert el in html
+    assert "/static/localplayer.js" in html
+    js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "attachUnifiedBar" in js and "new PlayerBar(" in js and "getUnifiedControls" in js

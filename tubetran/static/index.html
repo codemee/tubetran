@@ -86,6 +86,12 @@
               </button>
             </div>
           </div>
+          <!-- 統一控制列：YouTube 影片也用我們的控制列（關掉 YouTube 自己的）；只記在這台電腦（localStorage），切換就生效 -->
+          <label class="fld chk">
+            <input type="checkbox" id="set-unified">
+            <span data-i18n="set_unified">統一控制列（實驗中）</span>
+            <small data-i18n="set_unified_hint">YouTube 影片也改用和本機播放相同的控制列，關閉 YouTube 自己的。YouTube 的播放鈕、標題列等疊層仍可能出現；設定只記在這台電腦上，切換後立即生效。</small>
+          </label>
         </div>
         <!-- 快捷鍵一覽：由 settings.js 依目前語言產生，高度固定、自己捲動 -->
         <div id="set-keys-pane" role="tabpanel" aria-labelledby="tab-keys" hidden>
@@ -169,6 +175,18 @@
       <div id="stage">
         <div id="empty" data-i18n="empty">貼上 YouTube 網址，或從右側選一支已翻譯的影片</div>
         <div id="player"></div>
+        <!-- 影片擁有者禁止嵌入（YouTube 回報 101／150）：蓋住 YouTube 自己的錯誤畫面，提供「下載到本機播放」與「在 YouTube 開啟」 -->
+        <div id="embed-blocked" hidden>
+          <div class="eb-box">
+            <div class="eb-title" data-i18n="eb_title">這部影片禁止嵌入播放</div>
+            <div class="eb-desc" data-i18n="eb_desc">影片擁有者不允許在其他網站播放。可以把影片下載到這台電腦播放（字幕照常使用，僅供個人學習），或到 YouTube 觀看。</div>
+            <div class="eb-actions">
+              <button id="eb-local" class="btn primary" type="button" data-i18n="eb_local">下載到本機播放</button>
+              <a id="eb-yt" class="btn" data-ext target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/" data-i18n="yt_open">在 YouTube 開啟</a>
+            </div>
+            <div id="eb-status" role="status" aria-live="polite"></div>
+          </div>
+        </div>
         <!-- 投影片模式：自己擷取的畫面（沒有 YouTube 的播放介面），蓋在播放器上；字幕仍疊在最上面 -->
         <img id="slide-img" alt="" hidden>
         <div id="overlay"></div>
@@ -182,6 +200,28 @@
         </button>
         <div id="slide-count"></div>
         <div id="slide-prep" hidden></div>
+        <!-- 統一控制列開啟時蓋在 YouTube 播放器上的透明層：擋住 YouTube 的介面，點一下暫停／繼續、連點兩下全螢幕（見 localplayer.js） -->
+        <div id="yt-shield"></div>
+        <!-- 統一的控制列（本機播放，或設定開啟「統一控制列」時的 YouTube 播放器）：播放／暫停、進度、時間、音量、全螢幕；接線在 localplayer.js -->
+        <div id="lp-bar" class="paused">
+          <input id="lp-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="播放進度" data-i18n-attr="aria-label:lp_seek">
+          <div class="lp-row">
+            <button id="lp-play" type="button" aria-label="播放">
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 5v14"/></svg>
+            </button>
+            <span id="lp-time">0:00 / 0:00</span>
+            <span class="lp-grow"></span>
+            <button id="lp-mute" type="button" aria-label="靜音" data-i18n-attr="aria-label:lp_mute">
+              <svg class="i-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+              <svg class="i-mute" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <input id="lp-vol" type="range" min="0" max="100" step="1" value="100" aria-label="音量" data-i18n-attr="aria-label:lp_vol">
+            <button id="lp-fs" type="button" aria-label="全螢幕" title="全螢幕 (F)" data-i18n-attr="title:fs;aria-label:fs">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M4 4l6 6M20 15v5h-5M20 20l-6-6"/></svg>
+            </button>
+          </div>
+        </div>
         <div id="busy" hidden><span class="spin" aria-hidden="true"></span><span id="busy-text"></span></div>
         <!-- 全螢幕時最上排的工具列（YouTube 音量圖示左邊）：書籤鈕（快捷鍵 Alt+B，這支影片有書籤才出現；點開在播放區裡列出書籤，
              選一個跳到對應的字幕）、字幕模式鈕（快捷鍵 Alt+C，點一下依序切換 雙語 → 原文 → 譯文 → 無）；只在全螢幕出現 -->
@@ -254,8 +294,14 @@
         <!-- 這支影片有擷取好的投影片畫面時才出現 -->
         <button id="slide-delete" class="btn icon tb" type="button" hidden title="刪除投影片" aria-label="刪除投影片"
                 data-i18n-attr="title:slide_delete_tip;aria-label:slide_delete">
-          <!-- 垃圾桶 -->
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+          <!-- 投影片模式的圖示（縮小）＋右下角紅色叉叉 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M10 8.5L8 10l2 1.5M14 8.5l2 1.5-2 1.5"/><path d="M15.5 15.5l6 6M21.5 15.5l-6 6" stroke="#e5383b" stroke-width="2.6"/></svg>
+        </button>
+        <!-- 這支影片已下載到本機播放時才出現 -->
+        <button id="local-delete" class="btn icon tb" type="button" hidden title="刪除本機影片" aria-label="刪除本機影片"
+                data-i18n-attr="title:local_delete_tip;aria-label:local_delete">
+          <!-- 類似 YouTube 標誌（圓角矩形加播放三角形）＋右下角紅色叉叉 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="17" height="12" rx="3.8"/><path d="M8.3 7.8v5.4l4.6-2.7z" fill="currentColor"/><path d="M15.5 15.5l6 6M21.5 15.5l-6 6" stroke="#e5383b" stroke-width="2.6"/></svg>
         </button>
         <button id="search-toggle" class="btn icon tb" type="button" aria-pressed="false" aria-controls="search-panel"
                 title="搜尋字幕" aria-label="搜尋字幕" data-i18n-attr="title:search_tip;aria-label:search">
@@ -399,6 +445,7 @@
   <script src="/static/linebreak.js"></script>
   <script src="/static/search.js"></script>
   <script src="/static/subpos.js"></script>
+  <script src="/static/localplayer.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/glossary.js"></script>
   <script src="/static/settings.js"></script>

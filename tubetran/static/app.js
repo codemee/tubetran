@@ -771,7 +771,7 @@ document.addEventListener("keydown", (e) => {
   if (bookmarkHotkey(e) && bookmarks.length) { e.preventDefault(); toggleBookmarkMenu(); } // Alt+B：書籤清單
   // 全螢幕、焦點在頁面本身（不是按鈕、清單、輸入框，也不是 iframe）：自己處理 YouTube 的播放器快捷鍵
   const a = document.activeElement;
-  if ((inFullscreen() || pageKeys) && !slideMode && (!a || a === document.body) && player?.getPlayerState) {
+  if ((inFullscreen() || pageKeys || player?.controlsVisible) && !slideMode && (!a || a === document.body) && player?.getPlayerState) {
     const act = playerKeyAction(e);
     if (act) { e.preventDefault(); doPlayerKey(act); }
   }
@@ -948,7 +948,7 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
     const reg = logoRegion();
     const covered = subtitleCoversLogo(reg);
     const want = inside || now - st.leftAt < FS_HIDE_MS + 1000 || (paused && tickN % 4 === 0);
-    if (hasVideo && want && !covered && typeof api()?.logo_fraction === "function") pollLogo(reg);
+    if (hasVideo && want && !covered && !player?.controlsVisible && typeof api()?.logo_fraction === "function") pollLogo(reg); // 統一控制列沒有 YouTube 字樣可讀
     const logoFresh = hasVideo && !covered && now - logo.at < 700;
     const reading = logoFresh ? fsLogoReading(logo.value, logo.prev) : null;   // 防抖：單次異常值不算
     const seen = reading != null && reading >= FS_LOGO_MIN && reading <= FS_LOGO_MAX;
@@ -971,6 +971,7 @@ pollIframeKey("bookmark_key_down", () => toggleBookmarkMenu());
     const inFs = !!document.fullscreenElement || stage.classList.contains("pseudo-fs");
     const browserOnly = inFs && reading == null && !tracking && typeof api()?.cursor_pos !== "function";
     if (browserOnly) show = st.overButton || paused || now - st.lastActivity < BROWSER_HIDE_MS;
+    if (player?.controlsVisible) show = player.controlsVisible(); // 統一控制列（本機播放或 YouTube）：控制列是自己的，不用猜 YouTube 的
     const was = stage.classList.contains("active");
     if (was && !show) hiddenAt = now;
     // 投影片模式沒有 YouTube 控制列可以跟：全螢幕鈕一直顯示
@@ -987,46 +988,183 @@ function applyNativeCaptions() {
 
 // cue：只載入、停在 start 的畫面，不自動播放（啟動時載入上次的影片用）；沒有播放器時建立的播放器本來就不會自動播放
 async function loadVideo(id, start = 0, cue = false) {
-  await apiReady;
+  playerStart = start;
+  setEmbedBlocked(false);
+  await loadLocalStatus(id);                       // 已經下載過本機播放檔：直接用，不必先碰一次 YouTube 的錯誤畫面
+  if (!localUsable(id)) await apiReady;
+  if (id !== videoId) return;                      // 等待期間使用者已經換了影片
   $("empty").hidden = true;
   $("stage").classList.remove("no-video");
-  if (player) (cue ? player.cueVideoById : player.loadVideoById).call(player, { videoId: id, startSeconds: start });
+  if (localUsable(id)) createPlayer(id, start);
+  else if (player && !player.isLocal) (cue ? player.cueVideoById : player.loadVideoById).call(player, { videoId: id, startSeconds: start });
   else createPlayer(id, start);
 }
 
+// ── 禁止嵌入的影片：YouTube 嵌入播放器回報 101／150 時，蓋上我們自己的提示，讓使用者下載到本機用 <video> 播放（LocalPlayer）──
+let local = { video_id: null, status: "none", progress: 0, bytes: 0 }, localPoll = null, embedBlocked = null, playerStart = 0;
+const localUsable = (id) => local.video_id === id && local.status === "done";
+
+function setEmbedBlocked(on) {
+  embedBlocked = on ? videoId : null;
+  $("embed-blocked").hidden = !on;
+  if (on) { $("eb-yt").href = ytUrl(videoId); renderEmbedStatus(); }
+}
+
+function renderEmbedStatus() {
+  const mine = local.video_id === videoId, st = $("eb-status");
+  const running = mine && local.status === "running";
+  $("eb-local").disabled = running;
+  st.className = mine && local.status === "error" ? "err" : "";
+  st.title = "";
+  if (running) st.textContent = t("eb_downloading", { pct: Math.round((local.progress || 0) * 100) });
+  else if (mine && local.status === "error") { st.textContent = t("eb_error"); st.title = local.error || ""; }
+  else st.textContent = "";
+}
+
+function applyLocal(s) {
+  if (s.video_id !== videoId) return;
+  const was = localUsable(videoId);
+  local = s;
+  renderEmbedStatus();
+  $("local-delete").hidden = s.status !== "done";
+  clearTimeout(localPoll);
+  if (s.status === "running") localPoll = setTimeout(() => pollLocal(s.video_id), 1000);
+  else if (s.status === "done" && !was && embedBlocked === videoId) switchToLocal(); // 下載好了：接著上次的位置改用本機播放
+}
+
+async function pollLocal(id, method = "GET") {
+  if (id !== videoId) return;
+  try {
+    const res = await fetch(`/api/local/${id}`, { method });
+    if (res.ok) applyLocal(await res.json());
+  } catch (_) { localPoll = setTimeout(() => pollLocal(id), 3000); } // 暫時連不上：稍後再試
+}
+
+async function loadLocalStatus(id) {
+  try {
+    const res = await fetch(`/api/local/${id}`);
+    if (res.ok && id === videoId) applyLocal(await res.json());
+  } catch (_) {}
+}
+
+function switchToLocal() {
+  const pos = player?.isLocal ? player.getCurrentTime() : playerStart;
+  setEmbedBlocked(false);
+  createPlayer(videoId, pos);
+}
+
+$("eb-local").addEventListener("click", () => { if (videoId) pollLocal(videoId, "POST"); });
+
+$("local-delete").addEventListener("click", async () => {
+  const id = videoId;
+  if (!id) return;
+  const v = library.find((x) => x.video_id === id);
+  const mb = local.bytes ? Math.max(1, Math.round(local.bytes / 1e6)) : "?";
+  if (!(await appConfirm(t("confirm_local_delete", { name: v ? (v.title_trans || v.title) : id, mb }), { ok: t("modal_delete") }))) return;
+  const pos = player?.isLocal ? player.getCurrentTime() : playerStart;
+  try { if (player?.isLocal) { player.destroy(); player = null; } } catch (_) {}  // 先放掉檔案才刪得掉
+  clearTimeout(localPoll);
+  const res = await fetch(`/api/local/${id}`, { method: "DELETE" });
+  if (!res.ok) { const detail = (await res.json()).detail; setStatus(() => serverMsg(detail), true); return; }
+  if (id !== videoId) return;
+  local = { video_id: id, status: "none", progress: 0, bytes: 0 };
+  $("local-delete").hidden = true;
+  setStatus(() => t("local_deleted"));
+  playerStart = pos;
+  await apiReady;
+  if (id === videoId && !player) createPlayer(id, pos); // 改回 YouTube 播放器；還是禁止嵌入的話會再出現提示
+});
+
+// ── 統一控制列：設定裡開啟時，YouTube 播放器也用我們的控制列（localplayer.js 的 PlayerBar），和本機播放一樣 ──
+const UNIFIED_KEY = "tubetran.unifiedControls";
+function getUnifiedControls() { try { return localStorage.getItem(UNIFIED_KEY) === "1"; } catch (_) { return false; } }
+window.getUnifiedControls = getUnifiedControls;
+window.setUnifiedControls = (on) => {
+  try { localStorage.setItem(UNIFIED_KEY, on ? "1" : "0"); } catch (_) {}
+  // 立即生效：YouTube 播放器的控制介面只能在建立時決定，所以用同一個位置重建（停在原來的位置，不自動播放）
+  if (!videoId || !player || player.isLocal || slideMode || embedBlocked) return;
+  const pos = player.getCurrentTime?.() || playerStart;
+  try { player.destroy(); } catch (_) {}
+  player = null;
+  createPlayer(videoId, pos);
+};
+
+function attachUnifiedBar(p) {
+  const bar = new PlayerBar(p, { stage: $("stage"), clickTarget: $("yt-shield"), onFullscreen: toggleFullscreen });
+  p.controlsVisible = () => bar.controlsVisible();
+  p.getIframe = () => null; // 焦點不要進 iframe（進去之後頁面收不到鍵盤）：app.js 看到 null 就讓按鈕失去焦點
+  const destroy = p.destroy.bind(p);
+  p.destroy = () => { bar.destroy(); destroy(); };
+}
+
+// 播放器狀態改變（YouTube 與本機播放器共用）
+function onPlayerState(e) {
+  window.tubetranActivity?.();
+  tryFocusPlayer();
+  if (e.data === PS.PLAYING || e.data === PS.CUED) wantPlayerFocus = false; // 影片已經出來了，不用再試
+  // 字幕模組會在開始播放時才載入，因此每次開始播放都再套用一次（投影片模式也要，否則原字幕會出現）
+  if (e.data === PS.PLAYING) applyNativeCaptions();
+  // 停在某一格：投影片模式下任何原因開始播放（seekTo 在尚未播放時會自動開始）都立刻停住；
+  // 剛退出投影片模式時也一樣，要等真的開始播放（第一格畫面出來了）才暫停，太早暫停畫面會是黑的
+  if (e.data === PS.PLAYING && (slideMode || holdFrame)) {
+    player.pauseVideo();
+    if (holdFrame && !slideMode) player.unMute(); // 退出投影片模式：畫面停好之後才恢復聲音
+    holdFrame = false;
+    return;
+  }
+  if (e.data === PS.PAUSED) saveProgress();
+  if (e.data === PS.ENDED) saveProgress(true); // 看完了，下次從頭開始
+}
+
 // 建立播放器。YouTube 的控制介面（controls）只能在建立時決定，所以進出投影片模式時要在同一個時間點重建。
+// 這支影片已經下載到本機時改用本機播放器（LocalPlayer，同樣的方法與狀態碼）。
 function createPlayer(id, start, onReady) {
+  const useLocal = localUsable(id);
+  if (player && (player.isLocal || useLocal)) { try { player.destroy(); } catch (_) {} player = null; } // 本機的 <video> 不拆掉會繼續出聲
   // YT.Player 會把 #player 換成 iframe；destroy() 之後不一定留下原本的 div，所以每次都放一個新的
   const holder = document.createElement("div");
   holder.id = "player";
   const old = $("player");
   if (old) old.replaceWith(holder);
   else $("empty").after(holder); // destroy() 沒留下任何元素：放回原本的位置（截圖與字幕層的下面）
+  if (useLocal) {
+    player = new LocalPlayer("player", {
+      src: Source.url(`/api/local/${id}/video.mp4?v=${local.bytes}`),
+      start,
+      onFullscreen: toggleFullscreen,
+      onReady: () => { onReady?.(); tryFocusPlayer(); },
+      onStateChange: onPlayerState,
+      onError: () => { // 檔案播不出來（損毀或格式不支援）：刪掉它，回到提示畫面
+        if (id !== videoId) return;
+        try { player?.destroy(); } catch (_) {}
+        player = null;
+        fetch(`/api/local/${id}`, { method: "DELETE" }).catch(() => {});
+        local = { video_id: id, status: "error", progress: 0, bytes: 0, error: "playback failed" };
+        $("local-delete").hidden = true;
+        setEmbedBlocked(true);
+      },
+    });
+    return;
+  }
+  const unified = getUnifiedControls() && !slideMode; // 統一控制列：關掉 YouTube 自己的，改用我們的（投影片模式本來就沒有）
   player = new YT.Player("player", {
     videoId: id,
     playerVars: {
       rel: 0, cc_load_policy: 0, fs: 0, start: Math.floor(start),
-      // 投影片模式：不顯示 YouTube 的控制列、不接受鍵盤、不顯示資訊卡
-      ...(slideMode ? { controls: 0, disablekb: 1, iv_load_policy: 3 } : {}),
+      // 投影片模式（或統一控制列）：不顯示 YouTube 的控制列、不接受鍵盤、不顯示資訊卡
+      ...(slideMode || unified ? { controls: 0, disablekb: 1, iv_load_policy: 3 } : {}),
     },
     events: {
-      onReady: () => { applyNativeCaptions(); onReady?.(); tryFocusPlayer(); },
-      onStateChange: (e) => {
-        window.tubetranActivity?.();
-        tryFocusPlayer();
-        if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) wantPlayerFocus = false; // 影片已經出來了，不用再試
-        // 字幕模組會在開始播放時才載入，因此每次開始播放都再套用一次（投影片模式也要，否則原字幕會出現）
-        if (e.data === YT.PlayerState.PLAYING) applyNativeCaptions();
-        // 停在某一格：投影片模式下任何原因開始播放（seekTo 在尚未播放時會自動開始）都立刻停住；
-        // 剛退出投影片模式時也一樣，要等真的開始播放（第一格畫面出來了）才暫停，太早暫停畫面會是黑的
-        if (e.data === YT.PlayerState.PLAYING && (slideMode || holdFrame)) {
-          player.pauseVideo();
-          if (holdFrame && !slideMode) player.unMute(); // 退出投影片模式：畫面停好之後才恢復聲音
-          holdFrame = false;
-          return;
-        }
-        if (e.data === YT.PlayerState.PAUSED) saveProgress();
-        if (e.data === YT.PlayerState.ENDED) saveProgress(true); // 看完了，下次從頭開始
+      onReady: () => {
+        if (unified) attachUnifiedBar(player);
+        applyNativeCaptions(); onReady?.(); tryFocusPlayer();
+      },
+      onStateChange: onPlayerState,
+      // 101／150（新版也可能回 153）：影片擁有者禁止在其他網站播放
+      onError: (e) => {
+        if (id !== videoId) return;
+        console.warn("YouTube player error", e.data);
+        if ([101, 150, 153].includes(e.data)) setEmbedBlocked(true);
       },
     },
   });
@@ -1042,7 +1180,7 @@ function gotoSlide(i) {
   slideIdx = Math.max(0, Math.min(segs.length - 1, i));
   const s = segs[slideIdx];
   player.seekTo(Math.min(s.start + 0.05, (s.start + s.end) / 2), true); // 播放器仍跟著跳：字幕依它的時間顯示
-  if (player.getPlayerState?.() === YT.PlayerState.PLAYING) player.pauseVideo();
+  if (player.getPlayerState?.() === PS.PLAYING) player.pauseVideo();
   syncSlideUi();
 }
 
@@ -1141,6 +1279,7 @@ function setSlideMode(on) {
   saveProgress();
   try { player?.destroy(); } catch (_) {}
   createPlayer(videoId, t, () => {
+    if (player.isLocal) { if (on) gotoSlide(slideIdx); return; } // 本機播放器：暫停著 seek 就看得到那一格，不用靜音也不用等
     player.mute(); // 為了載入那一格畫面會短暫播放一下：先靜音
     if (on) gotoSlide(slideIdx);
     else { holdFrame = true; player.seekTo(t, true); } // 退出後停在原來的位置（開始播放時暫停並恢復聲音）
@@ -1165,7 +1304,7 @@ function saveProgress(ended = false) {
   // 只在確實播放過（播放中／暫停）且字幕已載入時記錄，避免用 0 覆蓋掉舊進度
   if (!player || !videoId || !segs.length || !player.getPlayerState) return;
   const st = player.getPlayerState();
-  if (!ended && st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.PAUSED) return;
+  if (!ended && st !== PS.PLAYING && st !== PS.PAUSED) return;
   const id = videoId, dur = player.getDuration?.() || 0;
   const pos = ended ? 0 : player.getCurrentTime();
   fetch(`/api/progress/${id}`, {
@@ -1354,6 +1493,8 @@ function resetView() {
   }
   slides = { video_id: null, status: "none", ready: 0, total: 0, stamp: 0 };
   clearTimeout(slidePoll);
+  local = { video_id: null, status: "none", progress: 0, bytes: 0 }; clearTimeout(localPoll);
+  setEmbedBlocked(false); $("local-delete").hidden = true;
   $("slide-delete").hidden = true; $("slide-img").hidden = true;
   $("follow").hidden = true; $("retry").hidden = true;
   setTitle("", "");

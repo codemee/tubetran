@@ -139,6 +139,17 @@ def test_slides_are_prepared_on_demand_and_the_video_is_deleted(client, tmp_path
     assert client.get(f"/api/slides/{vid}/9.jpg").status_code == 404
 
 
+def test_slides_reuse_the_local_playback_file_instead_of_downloading_again(client, tmp_path, monkeypatch):
+    vid = "aaaaaaaaaaa"
+    d = _done_video(tmp_path)
+    (d / "local").mkdir()
+    make_video(d / "local" / "video.mp4")                                # 已經下載到本機播放的影片
+    monkeypatch.setattr(jobs.frames, "download_video", lambda *a, **k: pytest.fail("不該重複下載"))
+    client.post(f"/api/slides/{vid}")
+    assert _wait(lambda: client.get(f"/api/slides/{vid}").json()["status"] == "done")
+    assert (d / "local" / "video.mp4").exists()                          # 本機播放檔不會被當成暫存影片刪掉
+
+
 def test_slides_are_redone_when_the_sentences_change(client, tmp_path, monkeypatch):
     vid = "aaaaaaaaaaa"
     d = _done_video(tmp_path)
