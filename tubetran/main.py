@@ -2,7 +2,7 @@ import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -394,7 +394,7 @@ def get_models():
 # 由這裡轉送到設定裡的那台機器。由本機後端轉送（而不是瀏覽器直接連），就不需要遠端開 CORS，
 # 網址裡也只能指到「設定過的」伺服器，不會變成任意轉送。
 _REMOTE_BLOCKED = ("api/settings", "api/models")  # 遠端的金鑰與模型設定只能在那台機器上改
-_REMOTE_FORWARD_HEADERS = ("content-type", "content-disposition", "cache-control", "content-range", "accept-ranges")
+_REMOTE_FORWARD_HEADERS = ("content-type", "content-disposition", "cache-control", "content-range", "accept-ranges", "content-length")
 
 
 @app.api_route("/remote/{rid}/{path:path}", methods=["GET", "POST", "PUT", "DELETE"], include_in_schema=False)
@@ -410,17 +410,31 @@ async def remote_proxy(rid: str, path: str, request: Request):
     host = f"[{remote['host']}]" if ":" in remote["host"] else remote["host"]
     url = f"http://{host}:{remote['port']}/{path}"
     headers = {k: request.headers[k] for k in ("content-type", "range") if k in request.headers}  # range：遠端的本機播放影片要能拖曳進度條
+    # 串流轉送：影片檔（本機播放）可能有數百 MB，瀏覽器的 Range: bytes=0- 會要求整個檔案，
+    # 不能先全部讀進記憶體再回傳（播放器等不到資料就停在 0:00）；收到標頭就開始往瀏覽器送，瀏覽器中斷（換位置）時也跟著停止
+    client = httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5))
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5)) as client:
-            r = await client.request(
-                request.method, url, params=request.query_params, content=await request.body(), headers=headers
-            )
+        r = await client.send(
+            client.build_request(request.method, url, params=request.query_params, content=await request.body(), headers=headers),
+            stream=True,
+        )
     except httpx.TimeoutException:
+        await client.aclose()
         raise HTTPException(504, f"遠端伺服器「{label}」沒有回應")
     except httpx.HTTPError:
+        await client.aclose()
         raise HTTPException(502, f"無法連線到遠端伺服器「{label}」，請確認它已用 --server 模式執行、位址與埠號正確")
-    return Response(
-        r.content, status_code=r.status_code,
+
+    async def body():
+        try:
+            async for chunk in r.aiter_raw():
+                yield chunk
+        finally:
+            await r.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        body(), status_code=r.status_code,
         headers={k: v for k, v in r.headers.items() if k.lower() in _REMOTE_FORWARD_HEADERS},
     )
 

@@ -1,12 +1,14 @@
 """遠端伺服器：設定的驗證與儲存、本機後端的代理轉送。"""
 import socket
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.testclient import TestClient
 
 from tubetran import config, settings
@@ -48,6 +50,14 @@ def fake_remote():
     @remote.get("/api/export")
     def export():
         return PlainTextResponse("{}", headers={"Content-Disposition": 'attachment; filename="x.json"'})
+
+    big = bytes(range(256)) * 16384  # 4 MB：模擬遠端的本機播放影片
+
+    @remote.get("/api/local/abcdefghijk/video.mp4")
+    def video(request: Request):
+        path = Path(tempfile.gettempdir()) / "tubetran-test-video.bin"
+        path.write_bytes(big)
+        return FileResponse(path, media_type="video/mp4")
 
     @remote.get("/api/settings")
     def secret():
@@ -123,6 +133,18 @@ def test_proxy_forwards_get_put_and_errors(client, fake_remote):
     assert r.status_code == 404 and r.json()["detail"] == "這裡沒有"
     r = client.get(f"/remote/{rid}/api/export")
     assert "x.json" in r.headers["content-disposition"]
+
+
+def test_proxy_streams_big_files_and_supports_range(client, fake_remote):
+    """遠端的本機播放影片：整個檔案（Range: bytes=0-，<video> 的第一個請求）與片段都要原樣轉送，帶著長度與範圍標頭。"""
+    rid = _add(client, fake_remote)
+    url = f"/remote/{rid}/api/local/abcdefghijk/video.mp4"
+    full = client.get(url, headers={"Range": "bytes=0-"})
+    assert full.status_code == 206 and len(full.content) == 4 * 1024 * 1024
+    assert full.headers["content-length"] == str(len(full.content)) and full.headers["accept-ranges"] == "bytes"
+    part = client.get(url, headers={"Range": "bytes=100-199"})
+    assert part.status_code == 206 and part.content == bytes(range(256))[100:200]
+    assert part.headers["content-range"] == f"bytes 100-199/{4 * 1024 * 1024}" and part.headers["content-type"] == "video/mp4"
 
 
 def test_proxy_blocks_settings_and_non_api_paths(client, fake_remote):
