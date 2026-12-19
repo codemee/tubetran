@@ -104,13 +104,57 @@
     return L;
   }
 
+  // ── 輸入框與選取的文字 ──
+  // 瀏覽器有自己的系統選單，保留不動；桌面版（pywebview）的 WebView2 在非除錯模式下關掉了系統選單，要自己補上
+  const isDesktop = () => !!window.pywebview;
+  const TEXT_INPUT = /^(text|search|url|email|tel|password|number)$/i;
+  const isTextField = (el) => el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TEXT_INPUT.test(el.type || "text"));
+
+  function editMenu(field, selText) {
+    const editable = field ? !field.readOnly && !field.disabled : false;
+    const has = !!selText;
+    const run = (fn) => () => { if (field) field.focus(); fn(); };
+    const L = [];
+    if (editable) L.push({
+      label: t("ctx_ed_cut"), disabled: !has,
+      run: run(() => { copyText(selText); document.execCommand("delete"); }),
+    });
+    L.push({ label: t("ctx_ed_copy"), disabled: !has, run: () => copyText(selText) });
+    if (editable) L.push({
+      label: t("ctx_ed_paste"),
+      run: run(async () => {
+        let txt = "";
+        // 桌面版：由 Python 讀系統剪貼簿，不會跳權限詢問（網頁的 clipboard.readText 會）
+        try { txt = await window.pywebview.api.clipboard_text(); } catch (_) { setStatus(() => t("ctx_copy_failed"), true); return; }
+        if (!txt) return;
+        field.focus();
+        if (!document.execCommand("insertText", false, txt)) field.setRangeText(txt, field.selectionStart, field.selectionEnd, "end");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }),
+    });
+    if (field) L.push("-", { label: t("ctx_ed_all"), run: run(() => field.select()) });
+    return L;
+  }
+
   document.addEventListener("contextmenu", (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
-    if (target.closest("input, textarea, select, [contenteditable='true']")) return; // 輸入框：保留系統選單（剪下、複製、貼上）
+    const field = target.closest("input, textarea, select, [contenteditable='true']");
+    if (field) {
+      if (!isDesktop() || !isTextField(field)) return; // 瀏覽器：保留系統選單；桌面版：下面自己做（下拉選單、核取方塊等不處理）
+      const s = field.selectionStart, en = field.selectionEnd;
+      e.preventDefault();
+      CtxMenu.show(editMenu(field, s != null && en > s ? field.value.slice(s, en) : ""), e.clientX, e.clientY, { focus: false });
+      return;
+    }
     if (target.tagName === "VIDEO") e.preventDefault(); // 本機播放器：不提供系統選單的「另存影片」
     const sel = getSelection();
-    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(target, true)) return; // 在選取的文字上：保留系統選單（複製）
+    if (sel && !sel.isCollapsed && sel.toString().trim() && sel.containsNode(target, true)) { // 在選取的文字上：複製
+      if (!isDesktop()) return; // 瀏覽器：保留系統選單
+      e.preventDefault();
+      CtxMenu.show(editMenu(null, sel.toString()), e.clientX, e.clientY, { focus: false });
+      return;
+    }
 
     let list = null;
     const card = target.closest("#library .item");

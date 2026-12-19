@@ -105,7 +105,7 @@ One program, two ways to run it: a **desktop app** (just run it) or a **server**
   | ↗ Open on YouTube | Go back to YouTube for comments and related videos |
   | ↻ Reprocess | Discard the current translation, fetch captions again and retranslate sentence by sentence (calls Claude again); watch progress and tags are kept. Use it to convert videos translated by older versions to one sentence per subtitle |
   | ✕ Delete | Delete the cache; for a video still being processed, cancel it and clean up |
-- Context menus: right-click in the places below (or Tab to a library item and press the Menu key / Shift+F10). The items are the same actions as the on-screen buttons. Text boxes and selected text keep the system menu (cut, copy, paste).
+- Context menus: right-click in the places below (or Tab to a library item and press the Menu key / Shift+F10). The items are the same actions as the on-screen buttons. Text boxes (such as the URL box) have Cut / Copy / Paste / Select all: the browser's own menu in server mode, and TubeTran's own menu in the desktop app (Paste reads the system clipboard directly, so there is no permission prompt).
 
   | Where | Items |
   |---|---|

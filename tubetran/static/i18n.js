@@ -168,6 +168,7 @@ const I18N = {
     ctx_play: "播放(&P)", ctx_pause: "暫停(&P)", ctx_cap_mode: "字幕模式(&M)", ctx_mode_both: "雙語(&B)", ctx_mode_orig: "原文(&O)", ctx_mode_trans: "譯文(&T)", ctx_mode_none: "無(&N)",
     ctx_subpos: "自訂字幕位置(&U)", ctx_slides: "投影片模式(&S)", ctx_fs: "全螢幕(&F)", ctx_fs_exit: "退出全螢幕(&F)", ctx_copy_now_link: "複製目前時間的連結(&L)",
     ctx_copied: "已複製", ctx_copy_failed: "無法複製到剪貼簿",
+    ctx_ed_cut: "剪下(&T)", ctx_ed_copy: "複製(&C)", ctx_ed_paste: "貼上(&P)", ctx_ed_all: "全選(&A)",
   },
   en: {
     title: "TubeTran",
@@ -337,6 +338,7 @@ const I18N = {
     ctx_play: "&Play", ctx_pause: "&Pause", ctx_cap_mode: "Caption &mode", ctx_mode_both: "&Both", ctx_mode_orig: "&Original", ctx_mode_trans: "&Translation", ctx_mode_none: "&None",
     ctx_subpos: "C&ustom caption position", ctx_slides: "&Slide mode", ctx_fs: "&Fullscreen", ctx_fs_exit: "Exit &fullscreen", ctx_copy_now_link: "Copy &link at current time",
     ctx_copied: "Copied", ctx_copy_failed: "Couldn't copy to the clipboard",
+    ctx_ed_cut: "Cu&t", ctx_ed_copy: "&Copy", ctx_ed_paste: "&Paste", ctx_ed_all: "Select &all",
   },
 };
 

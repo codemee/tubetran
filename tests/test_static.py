@@ -275,6 +275,7 @@ _MENUS = {
     "字幕列（已有書籤）": ("ctx_row_play", "ctx_copy_orig", "ctx_copy_trans", "ctx_copy_both", "ctx_copy_time_link", "ctx_mark_edit", "ctx_mark_del"),
     "播放區": ("ctx_play", "ctx_cap_mode", "ctx_subpos", "ctx_slides", "ctx_fs", "ctx_copy_now_link", "ctx_yt"),
     "播放區（字幕模式子選單）": ("ctx_mode_both", "ctx_mode_orig", "ctx_mode_trans", "ctx_mode_none"),
+    "輸入框（桌面版）": ("ctx_ed_cut", "ctx_ed_copy", "ctx_ed_paste", "ctx_ed_all"),
 }
 
 
@@ -344,3 +345,12 @@ def test_unified_controls_markup_and_wiring():
     assert "/static/localplayer.js" in html
     js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
     assert "attachUnifiedBar" in js and "new PlayerBar(" in js and "getUnifiedControls" in js
+
+
+def test_desktop_paste_uses_python_clipboard_bridge_not_browser_permission():
+    """桌面版右鍵選單的「貼上」：走 Python 橋接讀剪貼簿，不用會跳權限詢問的 navigator.clipboard.readText。"""
+    js = (config.STATIC_DIR / "ctxmenu.js").read_text(encoding="utf-8")
+    assert "pywebview.api.clipboard_text()" in js
+    assert "clipboard.readText" not in js.replace("clipboard.readText 會", "")
+    from tubetran.cli import _DesktopApi, read_clipboard_text
+    assert callable(_DesktopApi().clipboard_text) and callable(read_clipboard_text)

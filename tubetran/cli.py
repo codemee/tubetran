@@ -189,6 +189,53 @@ class _BackgroundServer:
         self.thread.join(timeout=10)
 
 
+def read_clipboard_text() -> str:
+    """讀系統剪貼簿的文字（桌面版右鍵選單的「貼上」用）。
+    網頁的 navigator.clipboard.readText() 會跳權限詢問，所以由 Python 直接讀；讀不到就回傳空字串。"""
+    try:
+        if sys.platform == "win32":
+            from ctypes import wintypes
+
+            u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+            u32.GetClipboardData.restype = wintypes.HANDLE
+            u32.GetClipboardData.argtypes = [wintypes.UINT]
+            k32.GlobalLock.restype = ctypes.c_void_p
+            k32.GlobalLock.argtypes = [wintypes.HANDLE]
+            k32.GlobalUnlock.argtypes = [wintypes.HANDLE]
+            for _ in range(10):  # 剪貼簿可能正被別的程式占用，稍等再試
+                if u32.OpenClipboard(None):
+                    break
+                time.sleep(0.02)
+            else:
+                return ""
+            try:
+                h = u32.GetClipboardData(13)  # CF_UNICODETEXT
+                if not h:
+                    return ""
+                p = k32.GlobalLock(h)
+                if not p:
+                    return ""
+                try:
+                    return ctypes.wstring_at(p)
+                finally:
+                    k32.GlobalUnlock(h)
+            finally:
+                u32.CloseClipboard()
+        import shutil
+        import subprocess
+
+        cmds = [["pbpaste"]] if sys.platform == "darwin" else [
+            ["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"], ["xsel", "--clipboard", "--output"]]
+        for cmd in cmds:
+            if shutil.which(cmd[0]):
+                r = subprocess.run(cmd, capture_output=True, timeout=3)
+                if r.returncode == 0:
+                    return r.stdout.decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 class _DesktopApi:
     """提供給網頁呼叫的橋接（window.pywebview.api）。
 
@@ -226,6 +273,10 @@ class _DesktopApi:
         self._window.set_title(title)
         self._title = title
         return True
+
+    def clipboard_text(self):
+        """系統剪貼簿的文字（不經過瀏覽器的剪貼簿權限）。"""
+        return read_clipboard_text()
 
     def open_external(self, url):
         """用系統預設瀏覽器開啟連結。WebView 裡的 target="_blank" 不一定會開外部瀏覽器，所以由這裡處理。
