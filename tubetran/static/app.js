@@ -698,14 +698,21 @@ function appConfirm(message, { ok, cancel } = {}) {
     return new Promise((resolve) => {
       const m = $("modal"), okB = $("modal-ok"), noB = $("modal-cancel"), prev = document.activeElement;
       $("modal-msg").textContent = message;
-      okB.textContent = ok || t("modal_ok");
-      noB.textContent = cancel || t("modal_cancel");
+      // 按鈕標籤含助憶鍵標記（&X，見 menu.js）：字母加底線；按該字母或 Alt+字母等於按下那顆鈕。
+      // 兩顆鈕字母相同（不應該發生）時，取消優先：寧可誤取消，也不要誤刪。
+      const okKey = Mnemonic.paint(okB, ok || t("modal_ok"));
+      const noKey = Mnemonic.paint(noB, cancel || t("modal_cancel"));
       m.hidden = false;
       noB.focus();
       const onKey = (e) => {
         e.stopImmediatePropagation();
         if (e.key === "Escape") { e.preventDefault(); done(false); }
         else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === noB ? okB : noB).focus(); }
+        else if (!e.shiftKey || e.altKey) { // 輸入法組字中不算（isMnemonicKey 會排除）
+          const k = Mnemonic.isMnemonicKey(e);
+          if (k && k === noKey) { e.preventDefault(); done(false); }
+          else if (k && k === okKey) { e.preventDefault(); done(true); }
+        }
       };
       const done = (v) => {
         m.hidden = true;

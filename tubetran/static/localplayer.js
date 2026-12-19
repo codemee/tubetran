@@ -99,7 +99,7 @@ class LocalPlayer {
     v.preload = "auto";
     v.playsInline = true;
     v.disablePictureInPicture = true;
-    v.addEventListener("contextmenu", (e) => e.preventDefault());
+    // 右鍵：由 ctxmenu.js 擋掉系統選單（不提供「另存影片」）並顯示我們自己的選單
     this._started = false;
     this._ready = false;
     const fire = () => opts.onStateChange?.({ data: this.getPlayerState() });

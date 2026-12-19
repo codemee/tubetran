@@ -281,6 +281,28 @@ body {
 #modal-box { width: min(440px, 100%); padding: 20px 22px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
 #modal-msg { margin: 0 0 18px; font-size: 15px; line-height: 1.6; white-space: pre-line; color: var(--text); }
 #modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* 助憶鍵：標籤裡的字母加底線（對話框按鈕、右鍵選單共用） */
+#modal-actions .btn u, .ctx-item u { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── 右鍵選單（menu.js）：fixed 定位，蓋在全螢幕（pseudo-fs 為 9999）之上 ── */
+.ctx {
+  position: fixed; z-index: 10001; min-width: 190px; max-width: min(320px, calc(100vw - 8px)); padding: 5px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-size: 14px; user-select: none;
+}
+.ctx:focus { outline: none; }
+.ctx-item {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px 7px 4px; border: 0; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible, .ctx-item:focus, .ctx-item.open { background: var(--surface-2); outline: none; }
+.ctx-item:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.ctx-item:disabled { opacity: .45; cursor: default; }
+.ctx-item.danger { color: var(--danger); }
+.ctx-chk { flex: none; width: 18px; text-align: center; font-size: 12px; color: var(--primary); }
+.ctx-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-arrow { flex: none; font-size: 11px; color: var(--muted); }
+.ctx-sep { height: 1px; margin: 5px 6px; background: var(--border); }
 
 /* ── 版面 ── */
 .layout {

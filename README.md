@@ -105,6 +105,17 @@
   | ↗ 在 YouTube 開啟 | 回到 YouTube 看留言、相關影片 |
   | ↻ 重新處理 | 丟掉目前的翻譯，重新取得字幕並以整句重新翻譯（會再呼叫 Claude）；觀看進度與標籤保留。舊版翻譯的影片可以用它改成一句一則 |
   | ✕ 刪除 | 刪除快取；處理中的影片則是取消處理並清除 |
+- 右鍵選單：在下列地方按滑鼠右鍵（或用 Tab 移到影片庫項目後按 Menu 鍵、Shift+F10）會出現選單，項目和畫面上的按鈕是同一套功能。輸入框和選取的文字上仍是系統原本的選單（剪下、複製、貼上）。
+
+  | 位置 | 項目 |
+  |---|---|
+  | 影片庫的項目 | 開啟、在 YouTube 開啟、複製網址、重新處理、重試（失敗或中斷的影片）、編輯標籤、匯出這支影片、刪除（處理中則是取消處理） |
+  | 字幕清單的每一列 | 從這裡播放、複製原文／譯文／雙語、複製這一句的連結（YouTube 網址加上秒數）、加入／編輯／移除書籤 |
+  | 播放區 | 播放／暫停、字幕模式（雙語／原文／譯文／無）、自訂字幕位置、投影片模式、全螢幕、複製目前時間的連結、在 YouTube 開啟 |
+
+  - 播放區的選單只在本機播放、投影片模式，或設定裡開啟「統一控制列」時出現；一般的 YouTube 播放器是 YouTube 自己的介面，右鍵會是 YouTube 的選單（網頁擋不到）。
+  - 選單可用 ↑ ↓ 選、Enter 執行、→ 展開子選單、Esc 關閉。
+- 助憶鍵：確認對話框的按鈕和右鍵選單的項目，標籤裡有一個字母加了底線，例如「刪除(<u>D</u>)」「取消(<u>C</u>)」，按那個字母（或 Alt+字母）就等於按下它。同一個對話框裡的字母不會重複，中文與英文介面的字母相同；預設焦點仍在「取消」，Enter 不會誤刪東西。輸入法組字中不會觸發。
 - 淺色／深色主題，以及繁體中文／English 介面。兩者都是三態按鈕：自動（跟隨系統，預設）→ 手動切換。
 
 ## 運作流程
@@ -340,7 +351,7 @@ tubetran/
   main.py           FastAPI 路由與靜態檔
   jobs.py           背景任務、快取、影片庫、播放進度
   services/         subtitles（字幕）、sentences（片段重組成整句）、ytdl（yt-dlp 共用設定與下載）、frames（投影片畫面）、transcribe（Whisper）、translate（翻譯、術語表）、review（檢查）、export（SRT/VTT）
-  static/           前端（無建置步驟）：index.html、app.js、settings.js、source.js（影片來源：本機／遠端）、desktop.js、i18n.js、linebreak.js（字幕折行）、style.css、logo/
+  static/           前端（無建置步驟）：index.html、app.js、settings.js、source.js（影片來源：本機／遠端）、desktop.js、i18n.js、linebreak.js（字幕折行）、menu.js（助憶鍵與右鍵選單元件）、ctxmenu.js（各處的右鍵選單項目）、style.css、logo/
 packaging/          PyInstaller 設定與啟動入口（launch.py）
 tests/              pytest
 ```

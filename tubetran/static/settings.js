@@ -233,7 +233,7 @@
       [["Alt+C"], "sc_cap"], [["Alt+B"], "sc_mark"], [["Alt+↑", "Alt+↓"], "sc_pos"],
       [["←", "→", "PgUp", "PgDn"], "sc_slide"], [["Enter", "Shift+Enter"], "sc_find"],
     ]],
-    ["sc_g_other", [[["Esc"], "sc_esc"]]],
+    ["sc_g_other", [[["Esc"], "sc_esc"], [["X", "Alt+X"], "sc_mn"]]],
   ];
   function paintKeys() {
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

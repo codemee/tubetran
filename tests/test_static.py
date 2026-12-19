@@ -239,6 +239,89 @@ def test_all_confirmations_use_the_custom_dialog_not_the_builtin_confirm():
     for key in ("modal_ok", "modal_cancel", "modal_delete", "modal_redo", "modal_retrans", "modal_reset", "modal_cancel_job", "modal_keep_job", "modal_discard", "modal_keep"):
         assert i18n.count(f"{key}:") == 2, key                                  # 中文、英文各一
 
+def _i18n_blocks():
+    """i18n.js 的中文、英文兩段（各自的原始文字）。"""
+    src = (config.STATIC_DIR / "i18n.js").read_text(encoding="utf-8")
+    zh, en = src.index('"zh-TW": {'), src.index("\n  en: {")
+    return src[zh:en], src[en:]
+
+
+def _label(block: str, key: str) -> str:
+    m = re.search(rf'\b{key}:\s*"((?:[^"\\]|\\.)*)"', block)
+    assert m, f"找不到 {key}"
+    return m.group(1)
+
+
+def _mn(label: str) -> str:
+    m = re.findall(r"&([A-Za-z0-9])", label)
+    assert len(m) == 1, f"助憶鍵標記必須剛好一個：{label}"
+    return m[0].lower()
+
+
+# 每個對話框／選單裡同時出現的標籤：助憶鍵字母不能重複，而且中英文都要有、字母一致
+_DIALOGS = {
+    "刪除影片快取": ("modal_delete", "modal_cancel"),
+    "取消處理中的影片": ("modal_cancel_job", "modal_keep_job"),
+    "重新處理": ("modal_redo", "modal_cancel"),
+    "重新翻譯": ("modal_retrans", "modal_cancel"),
+    "重設術語表": ("modal_reset", "modal_cancel"),
+    "放棄未儲存的修改": ("modal_discard", "modal_keep"),
+    "預設的確定／取消": ("modal_ok", "modal_cancel"),
+}
+_MENUS = {
+    "影片卡片": ("ctx_open", "ctx_yt", "ctx_copy_link", "ctx_reprocess", "ctx_again", "ctx_edit_tags", "ctx_export_one", "ctx_delete"),
+    "影片卡片（處理中）": ("ctx_open", "ctx_yt", "ctx_copy_link", "ctx_edit_tags", "ctx_cancel_job"),
+    "字幕列": ("ctx_row_play", "ctx_copy_orig", "ctx_copy_trans", "ctx_copy_both", "ctx_copy_time_link", "ctx_mark_add"),
+    "字幕列（已有書籤）": ("ctx_row_play", "ctx_copy_orig", "ctx_copy_trans", "ctx_copy_both", "ctx_copy_time_link", "ctx_mark_edit", "ctx_mark_del"),
+    "播放區": ("ctx_play", "ctx_cap_mode", "ctx_subpos", "ctx_slides", "ctx_fs", "ctx_copy_now_link", "ctx_yt"),
+    "播放區（字幕模式子選單）": ("ctx_mode_both", "ctx_mode_orig", "ctx_mode_trans", "ctx_mode_none"),
+}
+
+
+def test_dialog_and_menu_access_keys_are_unique_and_match_in_both_languages():
+    """助憶鍵（&X）：同一個對話框／選單裡的字母不能重複；中、英文版的字母要一致（換語言不用重新記）。"""
+    zh, en = _i18n_blocks()
+    for group in (_DIALOGS, _MENUS):
+        for name, keys in group.items():
+            letters = []
+            for key in keys:
+                a, b = _mn(_label(zh, key)), _mn(_label(en, key))
+                assert a == b, f"{name}：{key} 中英文助憶鍵不同（{a} / {b}）"
+                letters.append(a)
+            assert len(set(letters)) == len(letters), f"{name} 的助憶鍵重複：{letters}"
+    for key in ("ctx_play", "ctx_pause"):                 # 同一個位置，只會出現其中一個，字母要一樣
+        assert _mn(_label(zh, key)) == "p" == _mn(_label(en, key))
+    assert _mn(_label(zh, "ctx_fs_exit")) == _mn(_label(zh, "ctx_fs"))
+
+
+def test_confirm_dialog_buttons_use_access_keys():
+    """appConfirm 的按鈕用 Mnemonic.paint 畫出助憶鍵，並處理字母／Alt+字母；選單與對話框的腳本有載入。"""
+    js = (config.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    fn = js[js.index("function appConfirm("):]
+    fn = fn[:fn.index("\n}\n")]
+    assert "Mnemonic.paint(okB" in fn and "Mnemonic.paint(noB" in fn and "Mnemonic.isMnemonicKey(e)" in fn
+    assert fn.index("k === noKey") < fn.index("k === okKey")                      # 字母相同時取消優先
+    assert "textContent = ok" not in fn                                             # 不再直接塞純文字（會失去底線）
+    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    assert html.index("/static/menu.js") < html.index("/static/app.js") < html.index("/static/ctxmenu.js")
+    menu = (config.STATIC_DIR / "menu.js").read_text(encoding="utf-8")
+    assert "isComposing" in menu and "keyCode === 229" in menu                      # 輸入法組字中不觸發
+
+
+def test_context_menus_cover_cards_rows_and_stage_and_keep_native_menu_for_text_input():
+    js = (config.STATIC_DIR / "ctxmenu.js").read_text(encoding="utf-8")
+    for fn in ("cardMenu", "rowMenu", "stageMenu"):
+        assert f"function {fn}(" in js
+    assert 'target.closest("input, textarea, select' in js                           # 輸入框保留系統選單
+    assert "sel.containsNode(target, true)" in js                                    # 選取的文字上保留系統選單（複製）
+    assert 'target.tagName === "VIDEO") e.preventDefault()' in js                    # 本機影片：不給「另存影片」
+    lp = (config.STATIC_DIR / "localplayer.js").read_text(encoding="utf-8")
+    assert 'addEventListener("contextmenu"' not in lp                                # 改由 ctxmenu.js 處理，不能在影片上先擋掉
+    menu = (config.STATIC_DIR / "menu.js").read_text(encoding="utf-8")
+    assert "document.fullscreenElement || document.body" in menu                    # 全螢幕時選單要放在播放區裡才看得到
+    assert _rule(_css(), ".ctx")
+
+
 def test_cancel_message_is_replaced_when_the_cancel_finishes():
     """取消正在處理的「目前這支」影片時，後端回 202，畫面顯示「已要求取消…」；要等背景任務做完目前這一步才真的結束。
     影片庫裡那一項消失（取消完成）時，訊息要換成「已取消」，不然會一直像是還在取消。換影片或重設畫面後就不再更新。"""

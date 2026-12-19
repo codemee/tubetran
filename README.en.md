@@ -105,6 +105,17 @@ One program, two ways to run it: a **desktop app** (just run it) or a **server**
   | ↗ Open on YouTube | Go back to YouTube for comments and related videos |
   | ↻ Reprocess | Discard the current translation, fetch captions again and retranslate sentence by sentence (calls Claude again); watch progress and tags are kept. Use it to convert videos translated by older versions to one sentence per subtitle |
   | ✕ Delete | Delete the cache; for a video still being processed, cancel it and clean up |
+- Context menus: right-click in the places below (or Tab to a library item and press the Menu key / Shift+F10). The items are the same actions as the on-screen buttons. Text boxes and selected text keep the system menu (cut, copy, paste).
+
+  | Where | Items |
+  |---|---|
+  | A library item | Open, Open on YouTube, Copy link, Reprocess, Retry (failed or interrupted videos), Edit tags, Export this video, Delete (Cancel processing while it runs) |
+  | A line in the subtitle list | Play from here, Copy original / translation / both, Copy link to this line (YouTube URL with the time), Add / Edit / Remove bookmark |
+  | The player area | Play/Pause, Caption mode (bilingual / original / translation / none), Custom caption position, Slide mode, Fullscreen, Copy link at current time, Open on YouTube |
+
+  - The player-area menu appears for local playback, in slide mode, or when "Unified controls" is on in Settings. The regular YouTube player is YouTube's own interface, so right-clicking it shows YouTube's menu (the page can't intercept it).
+  - In a menu: ↑ ↓ to choose, Enter to run, → to open a submenu, Esc to close.
+- Access keys: the buttons of confirmation dialogs and the items of context menus have one underlined letter, e.g. "<u>D</u>elete" and "<u>C</u>ancel"; pressing that letter (or Alt+letter) is the same as pressing the item. Letters never repeat within one dialog and are the same in the Chinese and English interface; the default focus is still on "Cancel", so Enter can't delete anything by accident. Nothing triggers while an input method is composing.
 - Light and dark themes, and Traditional Chinese / English interface. Both are three-state buttons: auto (follow the system, the default) → manual choices.
 
 ## How it works
@@ -340,7 +351,7 @@ tubetran/
   main.py           FastAPI routes and static files
   jobs.py           Background jobs, cache, library, playback progress
   services/         subtitles, sentences (regroup fragments into sentences), ytdl (shared yt-dlp options and downloads), frames (slide images), transcribe (Whisper), translate (incl. glossary), review (check), export (SRT/VTT)
-  static/           Frontend (no build step): index.html, app.js, settings.js, source.js (video source: local / remote), desktop.js, i18n.js, linebreak.js (subtitle wrapping), style.css, logo/
+  static/           Frontend (no build step): index.html, app.js, settings.js, source.js (video source: local / remote), desktop.js, i18n.js, linebreak.js (subtitle wrapping), menu.js (access keys and the context-menu component), ctxmenu.js (what each context menu contains), style.css, logo/
 packaging/          PyInstaller configuration and launcher (launch.py)
 tests/              pytest
 ```
