@@ -1175,11 +1175,12 @@ function createPlayer(id, start, onReady) {
         applyNativeCaptions(); onReady?.(); tryFocusPlayer();
       },
       onStateChange: onPlayerState,
-      // 101／150（新版也可能回 153）：影片擁有者禁止在其他網站播放
+      // 101／150（新版也可能回 152、153…）：影片擁有者禁止在其他網站播放。
+      // 錯誤碼會隨 YouTube 改版，所以除了參數錯誤(2)、HTML5 播放錯誤(5)、找不到／私人(100)以外，一律當成禁止嵌入
       onError: (e) => {
         if (id !== videoId) return;
         console.warn("YouTube player error", e.data);
-        if ([101, 150, 153].includes(e.data)) setEmbedBlocked(true);
+        if (![2, 5, 100].includes(e.data)) setEmbedBlocked(true);
       },
     },
   });
