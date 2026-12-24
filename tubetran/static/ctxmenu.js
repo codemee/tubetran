@@ -19,6 +19,7 @@
     // 全螢幕時看不到狀態列：改用播放區的短暫提示
     const msg = t(ok ? "ctx_copied" : "ctx_copy_failed");
     if (inFullscreen()) flashText(msg); else setStatus(() => t(ok ? "ctx_copied" : "ctx_copy_failed"), !ok);
+    return ok;
   }
 
   // 外部連結：交給 app.js 的全域 click 處理（桌面版由系統瀏覽器開啟，瀏覽器則開新分頁）
@@ -31,6 +32,7 @@
   }
 
   const timeLink = (id, sec) => `${ytUrl(id)}&t=${Math.max(0, Math.floor(sec))}s`;
+  Object.assign(window, { copyText, timeLink }); // app.js 的書籤清單也用
 
   // ── 影片庫的卡片 ──
   function cardMenu(id) {

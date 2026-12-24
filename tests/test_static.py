@@ -203,12 +203,15 @@ def test_subtitle_bookmarks():
     list_click = list_click[:list_click.index("\n});\n")]
     assert list_click.index(".bm-btn") < list_click.index("player.seekTo")  # 按 + 鈕、輸入框不會跳播
     assert 'class="bm-x"' in js and 'e.target.closest(".bm-x")' in js  # 書籤清單的項目有滑過才浮現的刪除鈕
+    assert 'class="bm-link"' in js and "copyText(timeLink(videoId, b.t))" in js  # 複製 YouTube 連結（含書籤的秒數）
+    ctx = (config.STATIC_DIR / "ctxmenu.js").read_text(encoding="utf-8")
+    assert "Object.assign(window, { copyText, timeLink })" in ctx
     css = _css()
-    assert re.search(r"\.bm-x\s*\{[^}]*opacity:\s*0", css) and re.search(r"\.bm-row:hover \.bm-x", css)
+    assert re.search(r"\.bm-x, \.bm-link\s*\{[^}]*opacity:\s*0", css) and re.search(r"\.bm-row:hover \.bm-x", css)
     assert re.search(r"\.bm-btn\s*\{[^}]*opacity:\s*0", css) and re.search(r"\.row:hover \.bm-btn", css)
     assert re.search(r"\.bm-btn\s*\{[^}]*left:\s*\d+px", css)  # 浮在左側
     i18n = (config.STATIC_DIR / "i18n.js").read_text(encoding="utf-8")
-    for key in ("bm:", "bm_tip:", "bm_add:", "bm_edit:", "bm_ph:", "bm_ok:", "bm_cancel:", "bm_del:"):
+    for key in ("bm:", "bm_tip:", "bm_add:", "bm_edit:", "bm_ph:", "bm_ok:", "bm_cancel:", "bm_del:", "bm_link:"):
         assert i18n.count(key) == 2, key
 
 

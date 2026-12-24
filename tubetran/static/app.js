@@ -148,6 +148,9 @@ function lines(s, m = listMode(), i = -1) {
 let bookmarks = [], bmFor = null, bmEditing = -1, bmDraft = "", bmFocus = false, bmSeq = 0, bmQueue = Promise.resolve();
 const BM_MAX_NAME = 40;
 const BM_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>';
+// 複製連結鈕：兩個圖示都放著，用 .done 切換（複製成功後短暫顯示打勾）
+const BM_LINK_ICON = '<svg class="i-link" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>' +
+  '<svg class="i-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const bmNorm = (s) => s.replace(/\s+/g, " ").trim().slice(0, BM_MAX_NAME).trim();
 const bmSegIndex = (b) => Math.max(0, lastStarted(b.t + 0.01));
 
@@ -245,6 +248,7 @@ function renderBookmarks() {
 function fillBmPanel() {
   $("bm-panel").innerHTML = bookmarks.map((b, k) =>
     `<div class="bm-row"><button type="button" class="bm-item" data-k="${k}"><span class="bm-time">${fmt(b.t)}</span><span class="bm-label">${esc(b.name)}</span></button>` +
+    `<button type="button" class="bm-link" data-k="${k}" title="${esc(t("bm_link"))}" aria-label="${esc(t("bm_link"))}">${BM_LINK_ICON}</button>` +
     `<button type="button" class="bm-x" data-k="${k}" title="${esc(t("bm_del"))}" aria-label="${esc(t("bm_del"))}">✕</button></div>`
   ).join("");
 }
@@ -403,6 +407,19 @@ $("list").addEventListener("keydown", (e) => {
   document.querySelector(`#list .row[data-i="${i}"] .bm-btn`)?.focus();
 });
 
+// 複製 YouTube 網址加上書籤的秒數（copyText、timeLink 在 ctxmenu.js，和右鍵選單的複製連結同一套）
+async function copyBookmarkLink(btn) {
+  const b = bookmarks[+btn.dataset.k];
+  if (!b || !videoId) return;
+  const ok = await copyText(timeLink(videoId, b.t));
+  if (!btn.isConnected) return;
+  btn.focus(); // 退回 execCommand 複製時焦點會跑掉，放回來 Esc 才能收起清單
+  if (!ok) return;
+  btn.classList.add("done");
+  clearTimeout(btn._doneTimer);
+  btn._doneTimer = setTimeout(() => btn.classList.remove("done"), 1500);
+}
+
 // 工具列的書籤鈕與書籤清單
 $("bm-toggle").addEventListener("click", () => setBmOpen($("bm-panel").hidden));
 $("bm-panel").addEventListener("click", (e) => {
@@ -412,6 +429,8 @@ $("bm-panel").addEventListener("click", (e) => {
     setBookmarks(bookmarks.filter((_, k) => k !== +del.dataset.k));
     return;
   }
+  const link = e.target.closest(".bm-link");
+  if (link) { copyBookmarkLink(link); return; } // 複製連結：不跳播，清單維持展開
   const item = e.target.closest(".bm-item");
   if (item && bookmarks[+item.dataset.k]) gotoBookmark(bookmarks[+item.dataset.k]);
 });

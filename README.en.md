@@ -83,7 +83,7 @@ One program, two ways to run it: a **desktop app** (just run it) or a **server**
   | Hover a line in the subtitle list | An outlined bookmark icon (the same icon as the toolbar's bookmark button) appears at the left of that line (always faintly visible on touch devices) |
   | Press the bookmark icon | A name box opens under that line; type a name and press Enter or ✓ to add the bookmark, Esc or ✕ to cancel (nothing is added without a name) |
   | A line that already has a bookmark | A filled bookmark icon stays at its left and the name shows next to the time; press the icon to rename it, or press "Delete bookmark" |
-  | Bookmark button in the toolbar (next to the magnifier) | Shown only when the video has bookmarks; press it to list them all (in time order), and click one to jump the video to that line (in slide mode, to that slide) with the list scrolled to it; Esc or click elsewhere to close; hover an item and a ✕ appears at its right, press it to delete that bookmark (the list stays open; the button disappears after the last one is deleted) |
+  | Bookmark button in the toolbar (next to the magnifier) | Shown only when the video has bookmarks; press it to list them all (in time order), and click one to jump the video to that line (in slide mode, to that slide) with the list scrolled to it; Esc or click elsewhere to close; hover an item and two buttons appear at its right: the link icon copies the YouTube URL starting at the bookmark's time (it briefly turns into a check mark and the list stays open), and ✕ deletes that bookmark (the list stays open; the button disappears after the last one is deleted) |
 
   - Bookmarks are saved with the video in the local cache folder, separately for each video; they are included when you export / import a video and removed when you delete it.
   - A bookmark is placed by the subtitle's time: if you reprocess a video and the sentences are regrouped, the bookmark lands on the line closest in time.
@@ -155,7 +155,7 @@ Both modes share the same backend and frontend. In desktop mode the backend is a
 
 ## Remote servers: watch another machine's videos in the same UI
 
-Add another machine (running in server mode) and a drop-down above the video list lets you switch between "This computer" and the remote. 中文：見 [README.md](README.md#遠端伺服器在同一個介面看另一台機器的影片)。
+Add another machine (running in server mode) and a drop-down above the video list lets you switch between "This computer" and the remote. 中文：見 [README.md](https://github.com/codemee/tubetran/blob/main/README.md#遠端伺服器在同一個介面看另一台機器的影片)。
 
 | Step | How |
 | --- | --- |

@@ -682,14 +682,19 @@ video#player { background: #000; object-fit: contain; }
 }
 .bm-row { display: flex; align-items: center; gap: 2px; }
 .bm-row:hover, .bm-row:focus-within { background: var(--hl); border-radius: 7px; }
-/* 滑過項目（或鍵盤聚焦）才浮現的刪除鈕；觸控裝置沒有滑過，一律淡淡地顯示 */
-.bm-x {
+/* 滑過項目（或鍵盤聚焦）才浮現的複製連結鈕、刪除鈕；觸控裝置沒有滑過，一律淡淡地顯示 */
+.bm-x, .bm-link {
   flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent;
   color: var(--muted); font-size: 13px; cursor: pointer; opacity: 0; transition: opacity .12s;
 }
-.bm-row:hover .bm-x, .bm-row:focus-within .bm-x { opacity: 1; }
+.bm-row:hover .bm-x, .bm-row:focus-within .bm-x, .bm-row:hover .bm-link, .bm-row:focus-within .bm-link { opacity: 1; }
+.bm-link { display: grid; place-items: center; }
+.bm-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bm-link .i-ok, .bm-link.done .i-link { display: none; }
+.bm-link.done .i-ok { display: block; }
+.bm-link:hover, .bm-link:focus-visible { background: var(--primary); color: var(--on-primary); }
 .bm-x:hover, .bm-x:focus-visible { background: var(--danger); color: #fff; }
-@media (hover: none) { .bm-x { opacity: .55; } }
+@media (hover: none) { .bm-x, .bm-link { opacity: .55; } }
 .bm-item {
   flex: 1 1 auto; min-width: 0; display: flex; gap: 10px; align-items: baseline; padding: 7px 10px; border: 0; border-radius: 7px;
   background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
