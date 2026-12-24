@@ -85,8 +85,16 @@ def _pick_track(info: dict) -> tuple[str, str, list[dict]] | None:
     return None
 
 
+def fetch_upload_date(video_id: str) -> str:
+    """只查影片在 YouTube 的上架日期（YYYYMMDD）；YouTube 沒有提供時回傳空字串，影片看不到時丟出例外。"""
+    opts = {**ytdl.base_opts(), "skip_download": True, "ignore_no_formats_error": True}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+    return info.get("upload_date") or ""
+
+
 def fetch_subtitles(video_id: str) -> dict:
-    """回傳 {title, lang, source, segments}；無字幕時 segments 為空、source 為 None。"""
+    """回傳 {title, lang, source, segments, duration, upload_date}；無字幕時 segments 為空、source 為 None。"""
     opts = {**ytdl.base_opts(), "skip_download": True}
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(
@@ -98,6 +106,7 @@ def fetch_subtitles(video_id: str) -> dict:
             "source": None,
             "segments": [],
             "duration": info.get("duration") or 0,
+            "upload_date": info.get("upload_date") or "",
         }
         picked = _pick_track(info)
         if not picked:

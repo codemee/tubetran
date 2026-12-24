@@ -2,7 +2,7 @@ import keyring
 import keyring.backend
 import pytest
 
-from tubetran import config
+from tubetran import config, jobs
 
 
 class MemoryKeyring(keyring.backend.KeyringBackend):
@@ -19,6 +19,12 @@ class MemoryKeyring(keyring.backend.KeyringBackend):
 
     def delete_password(self, service, username):
         self.store.pop((service, username), None)
+
+
+@pytest.fixture(autouse=True)
+def no_upload_date_lookup(monkeypatch):
+    """測試絕不連 YouTube：載入影片庫時不要在背景補抓上架日期（test_upload_date.py 另外測）。"""
+    monkeypatch.setattr(jobs, "backfill_dates", lambda items: None)
 
 
 @pytest.fixture(autouse=True)

@@ -61,6 +61,7 @@ def put_progress(video_id: str, req: ProgressReq):
 def library():
     items = jobs.list_library()
     jobs.backfill_titles(items)  # 舊快取缺少譯名時，背景補翻，下次載入即可看到
+    jobs.backfill_dates(items)  # 還沒有 YouTube 上架日期的，背景補抓
     return items
 
 

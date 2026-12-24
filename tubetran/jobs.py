@@ -138,6 +138,8 @@ def _run(job: Job):
             _set(job, "fetching_subtitles")
             data = subtitles.fetch_subtitles(vid)
             check()
+            if (date := data.pop("upload_date", None)) is not None:
+                _write_json(info_path(vid), {"upload_date": date})
             if data["segments"]:
                 data["via"] = data["source"]
             else:
@@ -362,6 +364,21 @@ def save_bookmarks(video_id: str, items) -> list[dict] | None:
     return clean
 
 
+# ── 影片資訊：cache/<id>/info.json（{"upload_date": "YYYYMMDD"}，YouTube 的上架日期；空字串表示 YouTube 沒提供）──
+# 不放進 translated.json：影片庫依它的修改時間排序、顯示翻譯日期，補抓上架日期時不能動到它。
+def info_path(video_id: str):
+    return config.CACHE_DIR / video_id / "info.json"
+
+
+def load_upload_date(video_id: str) -> str | None:
+    """YYYYMMDD；空字串表示沒有日期可顯示；None 表示還沒查過。"""
+    d = _read_json(info_path(video_id)) if info_path(video_id).exists() else None
+    date = d.get("upload_date") if isinstance(d, dict) else None
+    if not isinstance(date, str):
+        return None
+    return date if re.fullmatch(r"\d{8}", date) else ""
+
+
 # ── 術語表：cache/<id>/glossary.json（{原文: 譯法}）。翻譯時自動整理；使用者也可以手動編輯 ──
 # 手動編輯過就多一個標記檔 glossary_edited.json：之後按 ↻ 重新處理時保留這份術語表，不會被自動整理的結果蓋掉。
 GLOSSARY_KEY_MAX = 60
@@ -451,6 +468,7 @@ def list_library() -> list[dict]:
             "stage": "done",
             "progress": 1.0,
             "tags": load_tags(vid),
+            "upload_date": _listed_upload_date(vid),
         }
         f = result_path(vid)
         data = _read_json(f) if f.exists() else None
@@ -564,6 +582,60 @@ def _backfill_worker(todo: list[dict]) -> None:
         finally:
             with _lock:
                 _backfilling.discard(vid)
+
+
+# ── 補抓上架日期：舊版處理的影片沒有存，在背景一支一支向 YouTube 查（免費，每支幾秒），查到就存起來 ──
+DATE_WAIT = 1.0  # 秒；每支之間停一下，避免短時間大量查詢被 YouTube 擋
+DATE_RETRY_AFTER = 3600.0  # 秒；查不到的（已刪除、私人、網路不通）隔這麼久才再試
+DATE_MAX_FAILS = 3  # 連續失敗這麼多次就先停：多半是沒有網路或被 YouTube 擋，再查也沒用
+_GONE_RE = re.compile(r"private video|has been removed|no longer available|terminated", re.I)  # 影片本身看不到，不算連續失敗
+_date_failed: dict[str, float] = {}  # 影片 → 可以再試的時間
+_date_pause_until = 0.0
+_dating: set[str] = set()
+
+
+def _listed_upload_date(video_id: str) -> str | None:
+    """影片庫用的上架日期。None 表示正在（或即將）補抓，前端會稍後再更新；暫時查不到的回傳空字串。"""
+    date = load_upload_date(video_id)
+    if date is None and time.time() < max(_date_pause_until, _date_failed.get(video_id, 0.0)):
+        return ""
+    return date
+
+
+def backfill_dates(items: list[dict]) -> None:
+    """替還沒有上架日期的影片在背景補抓。同時只有一個執行緒在查；處理中的影片由處理流程自己存。"""
+    with _lock:
+        if _dating:
+            return
+        todo = [it["video_id"] for it in items if it["upload_date"] is None and it["status"] != "running"]
+        _dating.update(todo)
+    if todo:
+        threading.Thread(target=_dates_worker, args=(todo,), daemon=True).start()
+
+
+def _dates_worker(todo: list[str]) -> None:
+    global _date_pause_until
+    fails = 0
+    try:
+        for i, vid in enumerate(todo):
+            if i:
+                time.sleep(DATE_WAIT)
+            if not (config.CACHE_DIR / vid).exists():  # 期間被使用者刪除
+                continue
+            try:
+                date = subtitles.fetch_upload_date(vid)
+                _write_json(info_path(vid), {"upload_date": date})
+                fails = 0
+            except Exception as e:  # noqa: BLE001 - 查不到就不顯示日期，不影響其他功能
+                _date_failed[vid] = time.time() + DATE_RETRY_AFTER
+                if not _GONE_RE.search(str(e)):
+                    fails += 1
+                if fails >= DATE_MAX_FAILS:
+                    _date_pause_until = time.time() + DATE_RETRY_AFTER
+                    return
+    finally:
+        with _lock:
+            _dating.clear()
 
 
 def delete_video(video_id: str) -> str:
@@ -872,7 +944,7 @@ def delete_local(video_id: str) -> bool:
 # 只帶這些檔案（都是 JSON）；音檔不帶（可能數十 MB，辨識完就用不到）。translated.json 是必要的。
 EXPORT_FORMAT = "tubetran-export"
 EXPORT_FILES = ("translated.json", "subs.json", "glossary.json", "glossary_edited.json",
-                "progress.json", "tags.json", "bookmarks.json")
+                "progress.json", "tags.json", "bookmarks.json", "info.json")
 
 
 def export_bundle(video_ids: list[str] | None = None) -> dict:

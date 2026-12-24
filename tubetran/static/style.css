@@ -866,6 +866,7 @@ video#player { background: #000; object-fit: contain; }
   margin-top: 2px; font-size: 12px; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.item .pub { margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* 觀看進度：模擬 YouTube 縮圖上的紅線——離開底邊、左右各留空隙，淺色半透明軌道＋紅色進度 */
 .item .resume {
   position: absolute; left: 10px; right: 10px; bottom: 10px; height: 5px; border-radius: 3px;

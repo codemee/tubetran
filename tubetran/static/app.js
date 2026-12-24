@@ -1652,7 +1652,11 @@ async function loadLibrary() {
   const needTitle = library.some((v) => v.status === "done" && v.title_trans === null);
   if (busy) libTimer = setTimeout(loadLibrary, 2000); // 背景任務進行中：持續更新進度
   else if (needTitle && libRetry++ < 5) libTimer = setTimeout(loadLibrary, 4000); // 等舊快取的譯名補翻
-  else if (!needTitle) libRetry = 0;
+  else {
+    if (!needTitle) libRetry = 0;
+    // 等背景補抓上架日期：查不到的後端會改回空字串，所以一定會停；遠端是舊版時沒有這個欄位（undefined），不等
+    if (library.some((v) => v.upload_date === null)) libTimer = setTimeout(loadLibrary, 8000);
+  }
 }
 
 // ── 搜尋與標籤篩選 ──
@@ -1770,7 +1774,7 @@ function renderLibrary() {
   // 只有清單結構改變時才整個重畫（避免縮圖閃爍、失去 hover／焦點）；進度只做局部更新
   const key = JSON.stringify([
     videoId, editingId, [...libTags], libUntagged, // 選取中的標籤也要算：卡片上標籤的「選取」樣式會跟著變
-    shown.map((v) => [v.video_id, v.status, v.stage === "cancelling", v.title, v.title_trans, v.tags]),
+    shown.map((v) => [v.video_id, v.status, v.stage === "cancelling", v.title, v.title_trans, v.tags, v.upload_date]),
   ]);
   if (key !== libKey) {
     libKey = key;
@@ -1876,11 +1880,17 @@ function addTag(id, raw) {
   saveTags(id, [...(v.tags || []), tag]);
 }
 
-// 卡片的 tooltip：標題（譯名／原標題）與字幕資訊（來源、句數、日期、看到哪裡）。
+// YouTube 的上架日期（後端給 YYYYMMDD）：當成當地日期顯示，不做時區換算，免得差一天
+function pubDate(v) {
+  const m = /^(\d{4})(\d\d)(\d\d)$/.exec(v.upload_date || "");
+  return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(effLang()) : "";
+}
+
+// 卡片的 tooltip：標題（譯名／原標題）與字幕資訊（來源、句數、翻譯日期、看到哪裡）。
 // 這些資訊不佔卡片版面，滑過卡片才顯示；看到哪裡由 paintResume 隨播放更新。
 function cardTip(v) {
   const names = v.title_trans && v.title_trans !== v.title ? [v.title_trans, v.title] : [v.title];
-  const meta = t("meta", { via: viaLabel(v.via), count: v.count, date: new Date(v.mtime * 1000).toLocaleDateString(effLang()) });
+  const meta = t(v.status === "done" ? "meta" : "meta_undone", { via: viaLabel(v.via), count: v.count, date: new Date(v.mtime * 1000).toLocaleDateString(effLang()) });
   const seen = v.position > 0 ? t("seen", { time: fmt(v.position) }) : "";
   const err = v.status === "error" && v.error ? ["", serverMsg(v.error)] : []; // 滑過卡片可看到失敗原因
   return [...names, meta + seen, ...err].join("\n");
@@ -1902,6 +1912,7 @@ function libraryHtml(list) {
         ${v.title_trans && v.title_trans !== v.title
           ? `<div class="name">${esc(v.title_trans)}</div><div class="orig">${esc(v.title)}</div>`
           : `<div class="name">${esc(v.title)}</div>`}
+        ${pubDate(v) ? `<div class="pub">${esc(t("pub", { date: pubDate(v) }))}</div>` : ""}
         <div class="state" hidden></div>
       </div>
       <a class="yt${v.status === "done" ? " r4" : canRetry(v) ? " r3" : ""}" data-ext target="_blank" rel="noopener noreferrer" href="${ytUrl(v.video_id)}" title="${esc(t("yt_open_tip"))}" aria-label="${esc(t("yt_open"))}">${EXT_ICON}</a>
